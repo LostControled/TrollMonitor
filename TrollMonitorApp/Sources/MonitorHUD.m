@@ -30,19 +30,28 @@
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.82];
+    self.view.backgroundColor = UIColor.clearColor;
+    UIView *panel = [UIView new];
+    panel.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.78];
+    panel.layer.cornerRadius = 7.0;
+    panel.clipsToBounds = YES;
+    panel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:panel];
     _readout = [UILabel new];
     _readout.numberOfLines = 0;
     _readout.textAlignment = NSTextAlignmentCenter;
     _readout.textColor = UIColor.whiteColor;
     _readout.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightSemibold];
     _readout.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:_readout];
+    [panel addSubview:_readout];
     [NSLayoutConstraint activateConstraints:@[
-        [_readout.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:8],
-        [_readout.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-8],
-        [_readout.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:5],
-        [_readout.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-5]
+        [panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:38],
+        [panel.widthAnchor constraintLessThanOrEqualToAnchor:self.view.widthAnchor constant:-24],
+        [_readout.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:8],
+        [_readout.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-8],
+        [_readout.topAnchor constraintEqualToAnchor:panel.topAnchor constant:5],
+        [_readout.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-5]
     ]];
     [self updateReadout];
     _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(updateReadout) userInfo:nil repeats:YES];
