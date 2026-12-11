@@ -1,0 +1,170 @@
+#import "MonitorHUD.h"
+#import <UIKit/UIKit.h>
+#import <mach/mach.h>
+#import <mach/mach_host.h>
+#import <notify.h>
+#import <objc/runtime.h>
+#import <dlfcn.h>
+#import <unistd.h>
+
+#define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
+
+@interface TMHUDWindow : UIWindow
+@end
+@implementation TMHUDWindow
+- (BOOL)_isSystemWindow { return YES; }
+- (BOOL)_isWindowServerHostingManaged { return NO; }
+- (BOOL)_ignoresHitTest { return YES; }
+- (BOOL)_isSecure { return YES; }
+- (BOOL)_shouldCreateContextAsSecure { return YES; }
+@end
+
+@interface TMHUDController : UIViewController
+@end
+@implementation TMHUDController {
+    UILabel *_readout;
+    NSTimer *_timer;
+    natural_t _cpuCount;
+    processor_info_array_t _previousCPU;
+    mach_msg_type_number_t _previousCount;
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.82];
+    _readout = [UILabel new];
+    _readout.numberOfLines = 0;
+    _readout.textAlignment = NSTextAlignmentCenter;
+    _readout.textColor = UIColor.whiteColor;
+    _readout.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightSemibold];
+    _readout.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_readout];
+    [NSLayoutConstraint activateConstraints:@[
+        [_readout.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:8],
+        [_readout.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-8],
+        [_readout.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:5],
+        [_readout.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-5]
+    ]];
+    [self updateReadout];
+    _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(updateReadout) userInfo:nil repeats:YES];
+}
+- (void)updateReadout {
+    natural_t count = 0;
+    processor_info_array_t info = NULL;
+    mach_msg_type_number_t infoCount = 0;
+    kern_return_t kr = host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &count, &info, &infoCount);
+    NSMutableString *text = [NSMutableString string];
+    if (kr == KERN_SUCCESS && info) {
+        processor_cpu_load_info_t current = (processor_cpu_load_info_t)info;
+        processor_cpu_load_info_t previous = (processor_cpu_load_info_t)_previousCPU;
+        [text appendString:@"CPU "];
+        for (natural_t i = 0; i < count; i++) {
+            uint64_t user = current[i].cpu_ticks[CPU_STATE_USER];
+            uint64_t system = current[i].cpu_ticks[CPU_STATE_SYSTEM];
+            uint64_t nice = current[i].cpu_ticks[CPU_STATE_NICE];
+            uint64_t idle = current[i].cpu_ticks[CPU_STATE_IDLE];
+            uint64_t busyDelta = 0, totalDelta = 0;
+            if (_previousCPU && i < _cpuCount) {
+                uint64_t oldBusy = previous[i].cpu_ticks[CPU_STATE_USER] + previous[i].cpu_ticks[CPU_STATE_SYSTEM] + previous[i].cpu_ticks[CPU_STATE_NICE];
+                uint64_t oldTotal = oldBusy + previous[i].cpu_ticks[CPU_STATE_IDLE];
+                uint64_t newBusy = user + system + nice;
+                uint64_t newTotal = newBusy + idle;
+                busyDelta = newBusy >= oldBusy ? newBusy - oldBusy : 0;
+                totalDelta = newTotal >= oldTotal ? newTotal - oldTotal : 0;
+            }
+            double percent = totalDelta ? 100.0 * (double)busyDelta / (double)totalDelta : 0.0;
+            [text appendFormat:@"C%u %02.0f%%%@", i, percent, (i + 1 == count ? @"\n" : @"  ")];
+        }
+        if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
+        _previousCPU = info;
+        _previousCount = infoCount;
+        _cpuCount = count;
+    } else {
+        [text appendString:@"CPU 数据暂不可用\n"];
+        if (info) vm_deallocate(mach_task_self(), (vm_address_t)info, (vm_size_t)infoCount * sizeof(integer_t));
+    }
+    vm_statistics64_data_t vm = {0};
+    mach_msg_type_number_t vmCount = HOST_VM_INFO64_COUNT;
+    uint64_t physical = NSProcessInfo.processInfo.physicalMemory;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &vmCount) == KERN_SUCCESS) {
+        uint64_t page = (uint64_t)vm_page_size;
+        uint64_t reclaimable = (uint64_t)(vm.free_count + vm.speculative_count + vm.purgeable_count) * page;
+        uint64_t used = physical > reclaimable ? physical - reclaimable : 0;
+        [text appendFormat:@"RAM  %.2f / %.2f GB", (double)used / 1e9, (double)physical / 1e9];
+    } else {
+        [text appendString:@"RAM 数据暂不可用"];
+    }
+    _readout.text = text;
+}
+- (void)dealloc {
+    [_timer invalidate];
+    if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
+}
+@end
+
+@interface TMHUDApplication : UIApplication
+@end
+@implementation TMHUDApplication
+@end
+
+@interface TMHUDDelegate : NSObject <UIApplicationDelegate>
+@property(nonatomic,strong) UIWindow *window;
+@end
+@implementation TMHUDDelegate {
+    id _hostingController;
+}
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    self.window = [[TMHUDWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.window.rootViewController = [TMHUDController new];
+    [self.window setWindowLevel:10000010.0];
+    [self.window setHidden:NO];
+    [self.window makeKeyAndVisible];
+    Class hostClass = objc_getClass("SBSAccessibilityWindowHostingController");
+    if (!hostClass) return NO;
+    _hostingController = [[hostClass alloc] init];
+    unsigned int contextID = (unsigned int)[self.window performSelector:NSSelectorFromString(@"_contextId")];
+    double level = self.window.windowLevel;
+    SEL selector = NSSelectorFromString(@"registerWindowWithContextID:atLevel:");
+    if ([_hostingController respondsToSelector:selector]) {
+        NSMethodSignature *sig = [_hostingController methodSignatureForSelector:selector];
+        NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
+        inv.target = _hostingController;
+        inv.selector = selector;
+        [inv setArgument:&contextID atIndex:2];
+        [inv setArgument:&level atIndex:3];
+        [inv invoke];
+    }
+    return YES;
+}
+@end
+
+static void CallPrivateVoid(const char *name) {
+    void *symbol = dlsym(RTLD_DEFAULT, name);
+    if (symbol) ((void(*)(void))symbol)();
+}
+
+int TrollMonitorRunHUD(void) {
+    @autoreleasepool {
+        [UIScreen initialize];
+        CallPrivateVoid("GSInitialize");
+        CallPrivateVoid("BKSDisplayServicesStart");
+        CallPrivateVoid("UIApplicationInitialize");
+        void (*instantiate)(Class) = (void(*)(Class))dlsym(RTLD_DEFAULT, "UIApplicationInstantiateSingleton");
+        if (!instantiate) return 2;
+        instantiate(TMHUDApplication.class);
+        TMHUDDelegate *delegate = [TMHUDDelegate new];
+        UIApplication *app = UIApplication.sharedApplication;
+        [app setDelegate:delegate];
+        if ([app respondsToSelector:NSSelectorFromString(@"_accessibilityInit")])
+            [app performSelector:NSSelectorFromString(@"_accessibilityInit")];
+        int token = 0;
+        notify_register_dispatch(HUD_STOP_NOTIFICATION, &token, dispatch_get_main_queue(), ^(int t) {
+            notify_cancel(t);
+            if ([app respondsToSelector:NSSelectorFromString(@"terminateWithSuccess")])
+                [app performSelector:NSSelectorFromString(@"terminateWithSuccess")];
+        });
+        if ([app respondsToSelector:NSSelectorFromString(@"__completeAndRunAsPlugin")])
+            [app performSelector:NSSelectorFromString(@"__completeAndRunAsPlugin")];
+        CFRunLoopRun();
+        return 0;
+    }
+}
