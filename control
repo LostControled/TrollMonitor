@@ -1,0 +1,9 @@
+Package: com.lostcontroled.trollmonitor
+Name: TrollMonitor
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Floating per-core CPU and system memory monitor for iOS.
+Maintainer: LostControled
+Author: LostControled
+Section: Tweaks
+Depends: firmware (>= 14.0), mobilesubstrate
