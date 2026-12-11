@@ -28,7 +28,7 @@ static int SpawnHUD(void) {
     posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
     pid_t pid = 0;
     char *args[] = { executable, "-hud", NULL };
-    int rc = posix_spawn(&pid, executable, &attr, args, environ);
+    int rc = posix_spawn(&pid, executable, NULL, &attr, args, environ);
     posix_spawnattr_destroy(&attr);
     // Do not wait: the HUD process must outlive the launch request.
     return rc;
