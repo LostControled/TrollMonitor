@@ -24,6 +24,8 @@ static int SpawnHUD(void) {
     posix_spawnattr_set_persona_np(&attr, ROOT_PERSONA, PERSONA_OVERRIDE);
     posix_spawnattr_set_persona_uid_np(&attr, 0);
     posix_spawnattr_set_persona_gid_np(&attr, 0);
+    posix_spawnattr_setpgroup(&attr, 0);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
     pid_t pid = 0;
     char *args[] = { executable, "-hud", NULL };
     int rc = posix_spawn(&pid, executable, NULL, &attr, args, environ);
