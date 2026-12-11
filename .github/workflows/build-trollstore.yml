@@ -23,7 +23,7 @@ jobs:
       - name: Install build tools
         run: |
           brew update
-          brew install xcodegen ldid
+          brew install xcodegen ldid-procursus
 
       - name: Generate Xcode project
         run: |
