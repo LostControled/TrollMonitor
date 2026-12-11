@@ -39,16 +39,7 @@ static NSString *SpawnHUD(void) {
     int spawnRC = posix_spawn(&pid, executable, NULL, &attr, args, environ);
     int destroyRC = posix_spawnattr_destroy(&attr);
 
-    return [NSString stringWithFormat:
-        @"HUD 启动诊断\n"
-         "persona: %d (%s)\n"
-         "persona uid: %d (%s)\n"
-         "persona gid: %d (%s)\n"
-         "setpgroup: %d (%s)\n"
-         "setflags: %d (%s)\n"
-         "posix_spawn: %d (%s)\n"
-         "pid: %d\n"
-         "attr_destroy: %d",
+    return [NSString stringWithFormat:@"HUD 启动诊断\npersona: %d (%s)\npersona uid: %d (%s)\npersona gid: %d (%s)\nsetpgroup: %d (%s)\nsetflags: %d (%s)\nposix_spawn: %d (%s)\npid: %d\nattr_destroy: %d",
         personaRC, personaRC ? strerror(personaRC) : "OK",
         uidRC, uidRC ? strerror(uidRC) : "OK",
         gidRC, gidRC ? strerror(gidRC) : "OK",
