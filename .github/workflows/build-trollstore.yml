@@ -15,15 +15,21 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: [self-hosted, macOS]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install build tools
         run: |
-          brew update
-          brew install xcodegen ldid-procursus
+          export PATH="$HOME/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+          if command -v brew >/dev/null 2>&1; then
+            brew update
+            brew install xcodegen ldid-procursus || true
+          fi
+          command -v xcodegen >/dev/null || { echo "xcodegen is missing"; exit 1; }
+          command -v ldid >/dev/null || { echo "ldid is missing"; exit 1; }
+          echo "$HOME/bin" >> "$GITHUB_PATH"
 
       - name: Generate Xcode project
         run: |
@@ -35,12 +41,12 @@ jobs:
           cd TrollMonitorApp
           xcodebuild clean build \
             -project TrollMonitor.xcodeproj \
-            -scheme TrollMonitor \
+            -target TrollMonitor \
             -configuration Release \
             -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath ../DerivedData \
-            CODE_SIGNING_ALLOWED=NO
+            -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR="$PWD/../DerivedData/Build/Products/Release-iphoneos"
 
       - name: Package TrollStore TIPA
         run: |

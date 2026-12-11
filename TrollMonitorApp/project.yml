@@ -15,8 +15,11 @@ targets:
         PRODUCT_NAME: TrollMonitor
         INFOPLIST_FILE: Info.plist
         CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: Entitlements.plist
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    dependencies:
+      - sdk: UIKit.framework
     info:
       path: Info.plist
       properties:
@@ -27,5 +30,3 @@ targets:
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities:
           - arm64
-    entitlements:
-      path: Entitlements.plist
