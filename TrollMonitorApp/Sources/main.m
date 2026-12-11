@@ -15,23 +15,47 @@ extern int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t *, gid_t);
 #define PERSONA_OVERRIDE 1
 #define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
 
-static int SpawnHUD(void) {
+static NSString *SpawnHUD(void) {
     char executable[PATH_MAX] = {0};
     uint32_t size = sizeof(executable);
-    if (_NSGetExecutablePath(executable, &size) != 0) return -1;
+    if (_NSGetExecutablePath(executable, &size) != 0) {
+        return [NSString stringWithFormat:@"_NSGetExecutablePath: failed (buffer=%u)", size];
+    }
+
     posix_spawnattr_t attr;
-    posix_spawnattr_init(&attr);
-    posix_spawnattr_set_persona_np(&attr, ROOT_PERSONA, PERSONA_OVERRIDE);
-    posix_spawnattr_set_persona_uid_np(&attr, 0);
-    posix_spawnattr_set_persona_gid_np(&attr, 0);
-    posix_spawnattr_setpgroup(&attr, 0);
-    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+    int initRC = posix_spawnattr_init(&attr);
+    if (initRC != 0) {
+        return [NSString stringWithFormat:@"posix_spawnattr_init: %d (%s)", initRC, strerror(initRC)];
+    }
+
+    int personaRC = posix_spawnattr_set_persona_np(&attr, ROOT_PERSONA, PERSONA_OVERRIDE);
+    int uidRC = posix_spawnattr_set_persona_uid_np(&attr, 0);
+    int gidRC = posix_spawnattr_set_persona_gid_np(&attr, 0);
+    int pgroupRC = posix_spawnattr_setpgroup(&attr, 0);
+    int flagsRC = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+
     pid_t pid = 0;
     char *args[] = { executable, "-hud", NULL };
-    int rc = posix_spawn(&pid, executable, NULL, &attr, args, environ);
-    posix_spawnattr_destroy(&attr);
-    // Do not wait: the HUD process must outlive the launch request.
-    return rc;
+    int spawnRC = posix_spawn(&pid, executable, NULL, &attr, args, environ);
+    int destroyRC = posix_spawnattr_destroy(&attr);
+
+    return [NSString stringWithFormat:
+        @"HUD 启动诊断\n"
+         "persona: %d (%s)\n"
+         "persona uid: %d (%s)\n"
+         "persona gid: %d (%s)\n"
+         "setpgroup: %d (%s)\n"
+         "setflags: %d (%s)\n"
+         "posix_spawn: %d (%s)\n"
+         "pid: %d\n"
+         "attr_destroy: %d",
+        personaRC, personaRC ? strerror(personaRC) : "OK",
+        uidRC, uidRC ? strerror(uidRC) : "OK",
+        gidRC, gidRC ? strerror(gidRC) : "OK",
+        pgroupRC, pgroupRC ? strerror(pgroupRC) : "OK",
+        flagsRC, flagsRC ? strerror(flagsRC) : "OK",
+        spawnRC, spawnRC ? strerror(spawnRC) : "OK",
+        pid, destroyRC];
 }
 
 int main(int argc, char *argv[]) {
@@ -59,6 +83,10 @@ int main(int argc, char *argv[]) {
     [self.view addSubview:title];
     _status = [UILabel new];
     _status.text = @"悬浮监控未启动";
+    _status.numberOfLines = 0;
+    _status.textAlignment = NSTextAlignmentLeft;
+    _status.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
+    _status.lineBreakMode = NSLineBreakByCharWrapping;
     _status.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_status];
     _toggle = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -70,7 +98,8 @@ int main(int argc, char *argv[]) {
         [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:48],
         [title.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [_status.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:24],
-        [_status.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [_status.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:20],
+        [_status.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
         [_toggle.topAnchor constraintEqualToAnchor:_status.bottomAnchor constant:28],
         [_toggle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor]
     ]];
@@ -82,13 +111,14 @@ int main(int argc, char *argv[]) {
         _status.text = @"已发送关闭指令";
         [_toggle setTitle:@"启动悬浮监控" forState:UIControlStateNormal];
     } else {
-        int rc = SpawnHUD();
-        if (rc == 0) {
+        NSString *diagnostic = SpawnHUD();
+        _status.text = diagnostic;
+        if ([diagnostic containsString:@"posix_spawn: 0 (OK)"]) {
             _enabled = YES;
-            _status.text = @"已请求启动；需在设备上验证系统 HUD 权限";
             [_toggle setTitle:@"关闭悬浮监控" forState:UIControlStateNormal];
         } else {
-            _status.text = [NSString stringWithFormat:@"启动失败：%d", rc];
+            _enabled = NO;
+            [_toggle setTitle:@"重新尝试启动" forState:UIControlStateNormal];
         }
     }
 }
