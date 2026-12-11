@@ -1,0 +1,55 @@
+name: Build TrollMonitor TrollStore TIPA
+
+on:
+  push:
+    branches:
+      - trollstore-hud
+    paths:
+      - "TrollMonitorApp/**"
+      - ".github/workflows/build-trollstore.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          brew update
+          brew install xcodegen ldid
+
+      - name: Generate Xcode project
+        run: |
+          cd TrollMonitorApp
+          xcodegen generate --spec project.yml
+
+      - name: Build app
+        run: |
+          cd TrollMonitorApp
+          xcodebuild clean build \
+            -project TrollMonitor.xcodeproj \
+            -scheme TrollMonitor \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ../DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package TrollStore TIPA
+        run: |
+          APP_PATH="DerivedData/Build/Products/Release-iphoneos/TrollMonitor.app"
+          test -d "$APP_PATH"
+          ldid -STrollMonitorApp/Entitlements.plist "$APP_PATH/TrollMonitor"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qr TrollMonitor-unsigned.tipa Payload
+
+      - name: Upload TIPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrollMonitor-TrollStore-TIPA
+          path: TrollMonitor-unsigned.tipa
+          retention-days: 14
