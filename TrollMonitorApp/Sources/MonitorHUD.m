@@ -144,6 +144,9 @@ static void CallPrivateVoid(const char *name) {
 
 int TrollMonitorRunHUD(void) {
     @autoreleasepool {
+        dlopen("/System/Library/PrivateFrameworks/GraphicsServices.framework/GraphicsServices", RTLD_NOW);
+        dlopen("/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices", RTLD_NOW);
+        dlopen("/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices", RTLD_NOW);
         [UIScreen initialize];
         CallPrivateVoid("GSInitialize");
         CallPrivateVoid("BKSDisplayServicesStart");
