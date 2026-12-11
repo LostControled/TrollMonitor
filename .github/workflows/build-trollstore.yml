@@ -1,5 +1,9 @@
 name: Build TrollMonitor TrollStore TIPA
 
+concurrency:
+  group: trollmonitor-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
