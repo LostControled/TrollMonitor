@@ -158,7 +158,7 @@ int main(int argc, char *argv[]) {
         NSFontAttributeName: [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightMedium],
         NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.78]
     } range:NSMakeRange(title.length + 1, state.length)];
-    NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle.new];
+    NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle new];
     paragraph.lineSpacing = 3;
     [text addAttribute:NSParagraphStyleAttributeName value:paragraph range:NSMakeRange(0, text.length)];
     [card setAttributedTitle:text forState:UIControlStateNormal];
