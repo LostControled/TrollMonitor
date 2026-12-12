@@ -2,7 +2,7 @@
 
 # TrollMonitor
 
-![哈基米猫图标](https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Orange_tabby_cat_closeup.jpg/512px-Orange_tabby_cat_closeup.jpg)
+<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Orange_tabby_cat_closeup.jpg/512px-Orange_tabby_cat_closeup.jpg" width="160" alt="哈基米猫图标">
 
 **iOS / iPadOS TrollStore system HUD monitor**
 
