@@ -251,7 +251,9 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     BOOL showCPU = (TMHUDDisplayOptions & 1ULL) != 0;
     BOOL showRAM = (TMHUDDisplayOptions & 2ULL) != 0;
     BOOL invertColors = (TMHUDDisplayOptions & 8ULL) != 0;
+    BOOL textBackgroundEnabled = (TMHUDDisplayOptions & 16ULL) != 0;
     [_readout setColorInvertEnabled:invertColors];
+    [_readout setTextBackgroundEnabled:textBackgroundEnabled];
     _panel.backgroundColor = UIColor.clearColor;
     _readout.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBold];
     NSMutableString *text = [NSMutableString string];
