@@ -161,8 +161,9 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
-    UIVisualEffectView *blurPanel = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]];
-    _panel = blurPanel;
+    // Keep the container fully transparent; the label draws its own subtle
+    // per-line backing so empty space around the HUD remains untouched.
+    _panel = [UIView new];
     _panel.backgroundColor = UIColor.clearColor;
     _panel.opaque = NO;
     _panel.layer.cornerRadius = 9.0;
@@ -183,7 +184,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _readout.layer.shadowRadius = 1.0;
     _readout.layer.shadowOffset = CGSizeMake(0, 1);
     _readout.translatesAutoresizingMaskIntoConstraints = NO;
-    [blurPanel.contentView addSubview:_readout];
+    [_panel addSubview:_readout];
 
     _panelCenterXConstraint = [_panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor constant:0];
     _panelTopConstraint = [_panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:92];
@@ -251,7 +252,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     BOOL showRAM = (TMHUDDisplayOptions & 2ULL) != 0;
     BOOL invertColors = (TMHUDDisplayOptions & 8ULL) != 0;
     [_readout setColorInvertEnabled:invertColors];
-    ((UIVisualEffectView *)_panel).effect = invertColors ? nil : [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
+    _panel.backgroundColor = UIColor.clearColor;
     _readout.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBold];
     NSMutableString *text = [NSMutableString string];
 
