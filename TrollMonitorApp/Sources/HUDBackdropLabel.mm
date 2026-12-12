@@ -1,6 +1,14 @@
 #import "HUDBackdropLabel.h"
 #import "HUDBackdropView.h"
-#import "CAFilter.h"
+#import <QuartzCore/QuartzCore.h>
+#import <objc/message.h>
+
+static id TMCreateBackdropFilter(NSString *name) {
+    Class filterClass = NSClassFromString(@"CAFilter");
+    SEL selector = NSSelectorFromString(@"filterWithName:");
+    if (!filterClass || ![filterClass respondsToSelector:selector]) return nil;
+    return ((id (*)(id, SEL, id))objc_msgSend)(filterClass, selector, name);
+}
 
 @implementation HUDBackdropLabel {
     BOOL _isColorInvertEnabled;
@@ -28,16 +36,16 @@
         if (!_backdropView) {
             _backdropView = [[HUDBackdropView alloc] initWithFrame:self.bounds];
             _backdropView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-            CAFilter *blurFilter = [CAFilter filterWithName:kCAFilterGaussianBlur];
+            id blurFilter = TMCreateBackdropFilter(@"gaussianBlur");
             [blurFilter setValue:@(50.0) forKey:@"inputRadius"];
             [blurFilter setValue:@YES forKey:@"inputNormalizeEdges"];
-            CAFilter *contrastFilter = [CAFilter filterWithName:kCAFilterColorContrast];
+            id contrastFilter = TMCreateBackdropFilter(@"colorContrast");
             [contrastFilter setValue:@(1000.0) forKey:@"inputAmount"];
-            CAFilter *brightnessFilter = [CAFilter filterWithName:kCAFilterColorBrightness];
+            id brightnessFilter = TMCreateBackdropFilter(@"colorBrightness");
             [brightnessFilter setValue:@(-0.285) forKey:@"inputAmount"];
-            CAFilter *saturateFilter = [CAFilter filterWithName:kCAFilterColorSaturate];
+            id saturateFilter = TMCreateBackdropFilter(@"colorSaturate");
             [saturateFilter setValue:@(0.0) forKey:@"inputAmount"];
-            CAFilter *colorInvertFilter = [CAFilter filterWithName:kCAFilterColorInvert];
+            id colorInvertFilter = TMCreateBackdropFilter(@"colorInvert");
             [_backdropView.layer setFilters:@[blurFilter, brightnessFilter, contrastFilter, saturateFilter, colorInvertFilter]];
             _backdropTextLayer = [CATextLayer layer];
             _backdropTextLayer.contentsScale = self.layer.contentsScale * 1.2;
