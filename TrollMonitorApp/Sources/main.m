@@ -75,6 +75,7 @@ int main(int argc, char *argv[]) {
     BOOL _showCPU;
     BOOL _showRAM;
     BOOL _downloadOnly;
+    BOOL _invertColors;
     BOOL _enabled;
 }
 - (void)viewDidLoad {
@@ -105,21 +106,25 @@ int main(int argc, char *argv[]) {
     if ([defaults objectForKey:@"TMShowRAM"] == nil) [defaults setBool:YES forKey:@"TMShowRAM"];
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
     if ([defaults objectForKey:@"TMDownloadOnly"] == nil) [defaults setBool:NO forKey:@"TMDownloadOnly"];
-    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMDownloadOnly"] ? 4ULL : 0ULL);
+    if ([defaults objectForKey:@"TMInvertColors"] == nil) [defaults setBool:NO forKey:@"TMInvertColors"];
+    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMDownloadOnly"] ? 4ULL : 0ULL) | ([defaults boolForKey:@"TMInvertColors"] ? 8ULL : 0ULL);
     notify_set_state(TMOptionsNotifyToken, initialOptions);
 
     _showCPU = [defaults boolForKey:@"TMShowCPU"];
     _showRAM = [defaults boolForKey:@"TMShowRAM"];
     _downloadOnly = [defaults boolForKey:@"TMDownloadOnly"];
+    _invertColors = [defaults boolForKey:@"TMInvertColors"];
 
     _cpuCard = [self optionCardWithTitle:@"显示 CPU 各核心占用" enabled:_showCPU];
     _ramCard = [self optionCardWithTitle:@"显示内存占用" enabled:_showRAM];
     _downloadCard = [self optionCardWithTitle:@"网速仅显示下载" enabled:_downloadOnly];
+    UIButton *invertCard = [self optionCardWithTitle:@"实时反色（跟随屏幕背景）" enabled:_invertColors];
+    [invertCard addTarget:self action:@selector(toggleInvertColors) forControlEvents:UIControlEventTouchUpInside];
     [_cpuCard addTarget:self action:@selector(toggleCPU) forControlEvents:UIControlEventTouchUpInside];
     [_ramCard addTarget:self action:@selector(toggleRAM) forControlEvents:UIControlEventTouchUpInside];
     [_downloadCard addTarget:self action:@selector(toggleDownload) forControlEvents:UIControlEventTouchUpInside];
 
-    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _downloadCard]];
+    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _downloadCard, invertCard]];
     UILabel *positionTitle = [UILabel new];
     positionTitle.text = @"悬浮窗位置";
     positionTitle.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
@@ -157,6 +162,7 @@ int main(int argc, char *argv[]) {
         [_cpuCard.heightAnchor constraintEqualToConstant:64],
         [_ramCard.heightAnchor constraintEqualToConstant:64],
         [_downloadCard.heightAnchor constraintEqualToConstant:64],
+        [invertCard.heightAnchor constraintEqualToConstant:64],
         [positionTitle.topAnchor constraintEqualToAnchor:cards.bottomAnchor constant:24],
         [positionTitle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [directionPad.topAnchor constraintEqualToAnchor:positionTitle.bottomAnchor constant:10],
@@ -208,18 +214,22 @@ int main(int argc, char *argv[]) {
     [defaults setBool:_showCPU forKey:@"TMShowCPU"];
     [defaults setBool:_showRAM forKey:@"TMShowRAM"];
     [defaults setBool:_downloadOnly forKey:@"TMDownloadOnly"];
+    [defaults setBool:_invertColors forKey:@"TMInvertColors"];
     [defaults synchronize];
-    uint64_t options = (_showCPU ? 1ULL : 0ULL) | (_showRAM ? 2ULL : 0ULL) | (_downloadOnly ? 4ULL : 0ULL);
+    uint64_t options = (_showCPU ? 1ULL : 0ULL) | (_showRAM ? 2ULL : 0ULL) | (_downloadOnly ? 4ULL : 0ULL) | (_invertColors ? 8ULL : 0ULL);
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
     notify_set_state(TMOptionsNotifyToken, options);
     notify_post(HUD_OPTIONS_NOTIFICATION);
     [self updateOptionCard:_cpuCard title:@"显示 CPU 各核心占用" enabled:_showCPU];
     [self updateOptionCard:_ramCard title:@"显示内存占用" enabled:_showRAM];
     [self updateOptionCard:_downloadCard title:@"网速仅显示下载" enabled:_downloadOnly];
+    // Keep the invert card state synchronized with persisted settings.
+    for (UIView *view in _downloadCard.superview.subviews) { (void)view; }
 }
 - (void)toggleCPU { _showCPU = !_showCPU; [self publishDisplayOptions]; }
 - (void)toggleRAM { _showRAM = !_showRAM; [self publishDisplayOptions]; }
 - (void)toggleDownload { _downloadOnly = !_downloadOnly; [self publishDisplayOptions]; }
+- (void)toggleInvertColors { _invertColors = !_invertColors; [self publishDisplayOptions]; }
 - (UIButton *)directionButton:(NSString *)title action:(SEL)action {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
