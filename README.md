@@ -1,36 +1,50 @@
+<div align="center">
+
 # TrollMonitor
 
-A lightweight, system-wide floating monitor for jailbroken iOS.
+![哈基米猫图标](https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Orange_tabby_cat_closeup.jpg/512px-Orange_tabby_cat_closeup.jpg)
 
-## First version
+**iOS / iPadOS TrollStore system HUD monitor**
 
-- Per-core CPU usage, detected automatically from the running device.
-- System RAM usage and physical memory total.
-- One-second refresh interval.
-- Fixed-width monospaced text to prevent changing digits from shifting the layout.
-- No temperature, battery, process list, or other extra features.
+[项目阶段档案](docs/TrollMonitor_项目阶段档案.md) · [Actions 构建](https://github.com/LostControled/TrollMonitor/actions)
 
-## Runtime and compatibility
+</div>
 
-This is a **jailbreak tweak**, injected into SpringBoard. It is not a TrollStore-only app and does not run system-wide on a stock/non-jailbroken device.
+TrollMonitor is an experimental system-wide floating monitor for iOS/iPadOS, distributed as a TrollStore TIPA. It displays per-core CPU usage, RAM usage, network throughput and an FPS counter in a compact HUD.
 
-The CPU figures are calculated from per-processor Mach CPU tick deltas. RAM used is an estimate calculated as physical memory minus free, speculative, and purgeable pages. iOS memory accounting has multiple categories, so this value may differ from figures shown by other system tools.
+> Compatibility note: the project relies on private iOS APIs and runtime symbols for parts of its system overlay, live inversion and frame-count functionality. Successful compilation does not guarantee compatibility across iOS versions or devices. Install and validate on a test device.
 
-The initial target is arm64/arm64e devices on iOS 14 and later. Actual API access and overlay behavior must be verified on-device; the GitHub build alone cannot prove runtime compatibility.
+## Current features
 
-## Build
+- Per-core CPU utilization.
+- RAM used / physical memory total.
+- Network download and upload rates, with a download-only option.
+- FPS counter.
+- Fixed-width monospaced bold text to reduce layout jitter.
+- Live background inversion.
+- Optional subtle backing beneath visible text only; whitespace should remain transparent.
+- HUD position adjustment through directional controls.
+- Display toggles for CPU, RAM, network mode, inversion and text backing.
+- Touch pass-through behavior intended to avoid blocking the underlying app.
 
-Requires Theos and an iOS SDK:
+## Build and distribution
 
-```sh
-make package THEOS_PACKAGE_SCHEME=rootless
-```
+The current `trollstore-hud` branch uses XcodeGen and a macOS 15 GitHub Actions runner to build and package a TrollStore TIPA.
 
-The generated Debian package is placed in `packages/`.
+Latest verified build:
+- Commit: `0d6281bc78ad0a570cf73a85db6a072953959149`
+- Workflow run: [48925192133](https://github.com/LostControled/TrollMonitor/actions/runs/48925192133)
+- Result: successful build and TIPA packaging.
 
-## Install
+The workflow artifact is temporary and expires according to GitHub Actions retention. Check the linked run for the current artifact.
 
-Install the built rootless package with a compatible jailbreak package manager, then respring. Remove the package from the package manager to uninstall.
+## Project documentation
+
+See [TrollMonitor 项目阶段档案](docs/TrollMonitor_项目阶段档案.md) for the current UI reference, feature inventory, implementation notes, change history, build record and remaining device-validation items.
+
+## Icon image credit
+
+The orange tabby cat photo is from Wikimedia Commons: [Orange tabby cat closeup.jpg](https://commons.wikimedia.org/wiki/File:Orange_tabby_cat_closeup.jpg), by Miscellaneous contributor, dedicated under **CC0 1.0**. It is used as a cat-themed “哈基米” mascot; it is not represented as an official meme image.
 
 ## License
 
