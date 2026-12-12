@@ -65,6 +65,15 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     [self.view setHidden:YES];
     self.view.transform = CGAffineTransformIdentity;
     self.view.bounds = bounds;
+    if (_panelTopConstraint && _panelCenterXConstraint) {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        if ([defaults objectForKey:@"TrollMonitorHUDPositionX"] && [defaults objectForKey:@"TrollMonitorHUDPositionY"]) {
+            CGFloat x = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionX"]));
+            CGFloat y = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionY"]));
+            _panelCenterXConstraint.constant = (x - 0.5) * CGRectGetWidth(bounds);
+            _panelTopConstraint.constant = y * CGRectGetHeight(bounds);
+        }
+    }
     [self.view setNeedsLayout];
     [self.view layoutIfNeeded];
 
