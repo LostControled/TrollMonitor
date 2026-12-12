@@ -144,34 +144,39 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
     _panel = [UIView new];
-    _panel.backgroundColor = UIColor.clearColor;
+    _panel.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.68];
     _panel.opaque = NO;
+    _panel.layer.cornerRadius = 9.0;
+    _panel.layer.borderWidth = 0.5;
+    _panel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
     _panel.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_panel];
     _readout = [UILabel new];
     _readout.numberOfLines = 0;
     _readout.textAlignment = NSTextAlignmentLeft;
     _readout.textColor = UIColor.whiteColor;
-    _readout.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightSemibold];
+    _readout.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightSemibold];
+    _readout.adjustsFontSizeToFitWidth = YES;
+    _readout.minimumScaleFactor = 0.85;
     _readout.backgroundColor = UIColor.clearColor;
     _readout.opaque = NO;
     _readout.layer.shadowColor = UIColor.blackColor.CGColor;
-    _readout.layer.shadowOpacity = 0.95;
-    _readout.layer.shadowRadius = 2.0;
+    _readout.layer.shadowOpacity = 0.55;
+    _readout.layer.shadowRadius = 1.0;
     _readout.layer.shadowOffset = CGSizeMake(0, 1);
     _readout.translatesAutoresizingMaskIntoConstraints = NO;
     [_panel addSubview:_readout];
 
     _panelCenterXConstraint = [_panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor constant:0];
-    _panelTopConstraint = [_panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:38];
+    _panelTopConstraint = [_panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:92];
     [NSLayoutConstraint activateConstraints:@[
         _panelCenterXConstraint,
         _panelTopConstraint,
         [_panel.widthAnchor constraintLessThanOrEqualToAnchor:self.view.widthAnchor constant:-24],
-        [_readout.leadingAnchor constraintEqualToAnchor:_panel.leadingAnchor constant:8],
-        [_readout.trailingAnchor constraintEqualToAnchor:_panel.trailingAnchor constant:-8],
-        [_readout.topAnchor constraintEqualToAnchor:_panel.topAnchor constant:5],
-        [_readout.bottomAnchor constraintEqualToAnchor:_panel.bottomAnchor constant:-5]
+        [_readout.leadingAnchor constraintEqualToAnchor:_panel.leadingAnchor constant:11],
+        [_readout.trailingAnchor constraintEqualToAnchor:_panel.trailingAnchor constant:-11],
+        [_readout.topAnchor constraintEqualToAnchor:_panel.topAnchor constant:8],
+        [_readout.bottomAnchor constraintEqualToAnchor:_panel.bottomAnchor constant:-8]
     ]];
 
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
