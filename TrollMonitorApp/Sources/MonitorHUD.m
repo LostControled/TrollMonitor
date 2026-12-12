@@ -8,8 +8,39 @@
 #import <dlfcn.h>
 #import <unistd.h>
 #import <math.h>
+#import <net/if.h>
+#import <ifaddrs.h>
+#import <sys/socket.h>
 
 #define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
+
+typedef struct {
+    uint64_t inputBytes;
+    uint64_t outputBytes;
+} TMNetworkBytes;
+
+static TMNetworkBytes TMGetNetworkBytes(void) {
+    TMNetworkBytes totals = {0, 0};
+    struct ifaddrs *list = NULL;
+    if (getifaddrs(&list) != 0) return totals;
+    for (struct ifaddrs *ifa = list; ifa; ifa = ifa->ifa_next) {
+        if (!ifa->ifa_name || !ifa->ifa_addr || !ifa->ifa_data) continue;
+        if (ifa->ifa_addr->sa_family != AF_LINK) continue;
+        if (!(ifa->ifa_flags & IFF_UP) && !(ifa->ifa_flags & IFF_RUNNING)) continue;
+        if (strncmp(ifa->ifa_name, "en", 2) && strncmp(ifa->ifa_name, "pdp_ip", 6)) continue;
+        struct if_data *data = (struct if_data *)ifa->ifa_data;
+        totals.inputBytes += data->ifi_ibytes;
+        totals.outputBytes += data->ifi_obytes;
+    }
+    freeifaddrs(list);
+    return totals;
+}
+
+static NSString *TMFormatRate(uint64_t bytesPerSecond) {
+    if (bytesPerSecond < 1024) return [NSString stringWithFormat:@"%llu B/s", bytesPerSecond];
+    if (bytesPerSecond < 1024 * 1024) return [NSString stringWithFormat:@"%.0f KB/s", (double)bytesPerSecond / 1024.0];
+    return [NSString stringWithFormat:@"%.2f MB/s", (double)bytesPerSecond / (1024.0 * 1024.0)];
+}
 
 @interface TMHUDWindow : UIWindow
 @end
@@ -36,6 +67,11 @@
     BOOL _positionInitialized;
     UIInterfaceOrientation _orientation;
     NSTimeInterval _orientationDuration;
+    uint64_t _previousInputBytes;
+    uint64_t _previousOutputBytes;
+    BOOL _networkBaselineReady;
+    CFIndex _previousDirtyFrameCount;
+    BOOL _fpsBaselineReady;
 }
 - (BOOL)shouldAutorotate { return NO; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskPortrait; }
@@ -225,6 +261,32 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     } else {
         [text appendString:@"RAM 数据暂不可用"];
     }
+    TMNetworkBytes network = TMGetNetworkBytes();
+    uint64_t downRate = 0, upRate = 0;
+    if (_networkBaselineReady) {
+        if (network.inputBytes >= _previousInputBytes) downRate = network.inputBytes - _previousInputBytes;
+        if (network.outputBytes >= _previousOutputBytes) upRate = network.outputBytes - _previousOutputBytes;
+    }
+    _previousInputBytes = network.inputBytes;
+    _previousOutputBytes = network.outputBytes;
+    _networkBaselineReady = YES;
+
+    double fps = 0.0;
+    void *fpsSymbol = dlsym(RTLD_DEFAULT, "CARenderServerGetDirtyFrameCount");
+    if (fpsSymbol) {
+        CFIndex (*getDirtyFrameCount)(void *) = (CFIndex (*)(void *))fpsSymbol;
+        CFIndex currentFrames = getDirtyFrameCount(NULL);
+        if (_fpsBaselineReady) {
+            CFIndex delta = currentFrames - _previousDirtyFrameCount;
+            if (delta > 0) fps = (double)delta;
+        }
+        _previousDirtyFrameCount = currentFrames;
+        _fpsBaselineReady = YES;
+        double maxFPS = UIScreen.mainScreen.maximumFramesPerSecond;
+        if (maxFPS > 0 && fps > maxFPS) fps = maxFPS;
+    }
+
+    [text appendFormat:@"  ↓%@ ↑%@  %2.0f FPS", TMFormatRate(downRate), TMFormatRate(upRate), fps];
     _readout.text = text;
 }
 - (void)dealloc {
