@@ -48,9 +48,17 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
 @interface TMHUDWindow : UIWindow
 @end
 @implementation TMHUDWindow
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIViewController *controller = self.rootViewController;
+    UIView *panel = [controller valueForKey:@"_panel"];
+    if (!panel || panel.hidden || panel.alpha < 0.01 || !panel.userInteractionEnabled) return nil;
+    CGPoint panelPoint = [panel convertPoint:point fromView:self];
+    if (![panel pointInside:panelPoint withEvent:event]) return nil;
+    return [panel hitTest:panelPoint withEvent:event];
+}
 - (BOOL)_isSystemWindow { return YES; }
 - (BOOL)_isWindowServerHostingManaged { return NO; }
-- (BOOL)_ignoresHitTest { return YES; }
+- (BOOL)_ignoresHitTest { return NO; }
 - (BOOL)_isSecure { return YES; }
 - (BOOL)_shouldCreateContextAsSecure { return YES; }
 @end
