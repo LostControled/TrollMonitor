@@ -30,6 +30,10 @@
     processor_info_array_t _previousCPU;
     mach_msg_type_number_t _previousCount;
     id _orientationObserver;
+    UIView *_panel;
+    NSLayoutConstraint *_panelTopConstraint;
+    NSLayoutConstraint *_panelCenterXConstraint;
+    BOOL _positionInitialized;
     UIInterfaceOrientation _orientation;
     NSTimeInterval _orientationDuration;
 }
@@ -94,32 +98,74 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
-    UIVisualEffectView *panel = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]];
-    panel.layer.cornerRadius = 7.0;
-    panel.clipsToBounds = YES;
-    panel.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:panel];
+    _panel = [UIView new];
+    _panel.backgroundColor = UIColor.clearColor;
+    _panel.opaque = NO;
+    _panel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_panel];
     _readout = [UILabel new];
     _readout.numberOfLines = 0;
     _readout.textAlignment = NSTextAlignmentLeft;
     _readout.textColor = UIColor.whiteColor;
     _readout.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightSemibold];
+    _readout.backgroundColor = UIColor.clearColor;
+    _readout.opaque = NO;
+    _readout.layer.shadowColor = UIColor.blackColor.CGColor;
+    _readout.layer.shadowOpacity = 0.95;
+    _readout.layer.shadowRadius = 2.0;
+    _readout.layer.shadowOffset = CGSizeMake(0, 1);
     _readout.translatesAutoresizingMaskIntoConstraints = NO;
-    [panel.contentView addSubview:_readout];
+    [_panel addSubview:_readout];
+
+    _panelCenterXConstraint = [_panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor constant:0];
+    _panelTopConstraint = [_panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:38];
     [NSLayoutConstraint activateConstraints:@[
-        [panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:38],
-        [panel.widthAnchor constraintLessThanOrEqualToAnchor:self.view.widthAnchor constant:-24],
-        [_readout.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:8],
-        [_readout.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-8],
-        [_readout.topAnchor constraintEqualToAnchor:panel.topAnchor constant:5],
-        [_readout.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-5]
+        _panelCenterXConstraint,
+        _panelTopConstraint,
+        [_panel.widthAnchor constraintLessThanOrEqualToAnchor:self.view.widthAnchor constant:-24],
+        [_readout.leadingAnchor constraintEqualToAnchor:_panel.leadingAnchor constant:8],
+        [_readout.trailingAnchor constraintEqualToAnchor:_panel.trailingAnchor constant:-8],
+        [_readout.topAnchor constraintEqualToAnchor:_panel.topAnchor constant:5],
+        [_readout.bottomAnchor constraintEqualToAnchor:_panel.bottomAnchor constant:-5]
     ]];
+
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if ([defaults objectForKey:@"TrollMonitorHUDPositionX"] && [defaults objectForKey:@"TrollMonitorHUDPositionY"]) {
+        CGFloat x = [defaults doubleForKey:@"TrollMonitorHUDPositionX"];
+        CGFloat y = [defaults doubleForKey:@"TrollMonitorHUDPositionY"];
+        _panelCenterXConstraint.constant = (MIN(1.0, MAX(0.0, x)) - 0.5) * CGRectGetWidth(self.view.bounds);
+        _panelTopConstraint.constant = MIN(1.0, MAX(0.0, y)) * CGRectGetHeight(self.view.bounds);
+    }
+    _positionInitialized = YES;
+
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePanelPan:)];
+    [_panel addGestureRecognizer:pan];
     [self startOrientationObserver];
     [self applyOrientation:_orientation duration:0];
     [self updateReadout];
     _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(updateReadout) userInfo:nil repeats:YES];
 }
+- (void)handlePanelPan:(UIPanGestureRecognizer *)pan {
+    CGPoint translation = [pan translationInView:self.view];
+    CGFloat width = CGRectGetWidth(self.view.bounds);
+    CGFloat height = CGRectGetHeight(self.view.bounds);
+    CGFloat panelWidth = CGRectGetWidth(_panel.bounds);
+    CGFloat panelHeight = CGRectGetHeight(_panel.bounds);
+    CGFloat centerX = width * 0.5 + _panelCenterXConstraint.constant + translation.x;
+    CGFloat top = _panelTopConstraint.constant + translation.y;
+    centerX = MIN(width - panelWidth * 0.5, MAX(panelWidth * 0.5, centerX));
+    top = MIN(height - panelHeight, MAX(0.0, top));
+    _panelCenterXConstraint.constant = centerX - width * 0.5;
+    _panelTopConstraint.constant = top;
+    [pan setTranslation:CGPointZero inView:self.view];
+
+    if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        [defaults setDouble:(width > 0 ? centerX / width : 0.5) forKey:@"TrollMonitorHUDPositionX"];
+        [defaults setDouble:(height > 0 ? top / height : 0.05) forKey:@"TrollMonitorHUDPositionY"];
+    }
+}
+
 - (void)updateReadout {
     natural_t count = 0;
     processor_info_array_t info = NULL;
