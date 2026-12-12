@@ -29,14 +29,15 @@ TrollMonitor is an experimental system-wide floating monitor for iOS/iPadOS, dis
 
 ## Build and distribution
 
-The current `trollstore-hud` branch uses XcodeGen and a macOS 15 GitHub Actions runner to build and package a TrollStore TIPA.
+The `main` branch is the sole development and release line. The only supported distribution target is a TrollStore TIPA; the non-TrollStore / rootless package workflow has been removed.
 
-Latest verified build:
-- Commit: `0d6281bc78ad0a570cf73a85db6a072953959149`
-- Workflow run: [48925192133](https://github.com/LostControled/TrollMonitor/actions/runs/48925192133)
-- Result: successful build and TIPA packaging.
+Latest HUD code change:
+- Commit: `7c7d9643a86d0e6e0403bacb80f572cb415ac592`
+- Change: anchor the HUD panel to a fixed left edge so wider CPU values (for example, 100%) expand to the right rather than shifting the entire HUD left.
+- Workflow: [TrollStore TIPA build](https://github.com/LostControled/TrollMonitor/actions/workflows/build-trollstore.yml)
+- The build for this change must complete before the updated package can be considered verified.
 
-The workflow artifact is temporary and expires according to GitHub Actions retention. Check the linked run for the current artifact.
+Only the TrollStore TIPA workflow remains. Its artifact is temporary and expires according to GitHub Actions retention.
 
 ## Project documentation
 
