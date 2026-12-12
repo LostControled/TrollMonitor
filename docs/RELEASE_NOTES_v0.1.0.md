@@ -12,14 +12,20 @@
 - Optional subtle text backing, intended to render only beneath visible text and leave whitespace transparent.
 - CPU, RAM, network mode, inversion and text-backing settings.
 - Directional HUD position controls.
-- TrollStore TIPA packaging through GitHub Actions.
+- TrollStore TIPA is the only supported build and distribution target.
 
 ## Build
 
-- Source branch: `trollstore-hud`
-- Source commit: `0d6281bc78ad0a570cf73a85db6a072953959149`
-- Successful workflow: [Actions run 48925192133](https://github.com/LostControled/TrollMonitor/actions/runs/48925192133)
-- Workflow artifact: `TrollMonitor-TrollStore-TIPA` (temporary Actions artifact; it is not a permanent Release asset).
+- Main branch: `main` (sole development line)
+- Latest HUD change: `7c7d9643a86d0e6e0403bacb80f572cb415ac592`
+- Change: the HUD panel is anchored to its left edge; wider values such as `100%` expand to the right without shifting the panel left.
+- Only workflow: [Build TrollMonitor TrollStore TIPA](https://github.com/LostControled/TrollMonitor/actions/workflows/build-trollstore.yml)
+- Current build run for the fixed-left change: [48927076475](https://github.com/LostControled/TrollMonitor/actions/runs/48927076475). Its final result must be checked before treating this revision as build-verified.
+- Artifact: `TrollMonitor-TrollStore-TIPA` (temporary Actions artifact, not a permanent Release asset).
+
+## Build policy
+
+The repository now has a single `main` branch workflow that builds TrollStore TIPA only. The separate standard/rootless `.deb` workflow has been removed. No App Store, enterprise-signing, or ordinary signed IPA distribution is targeted.
 
 ## Known limitations / validation
 
