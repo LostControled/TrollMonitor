@@ -4,7 +4,7 @@
 
 ## Highlights
 
-- System-wide floating HUD for per-core CPU usage and RAM usage.
+- System-wide floating HUD for per-core CPU usage and RAM usage. CPU core values omit leading zeroes and the percent sign (for example, `C0 7` rather than `C0 07%`).
 - Network download and upload throughput display, with a download-only mode.
 - FPS numeric readout.
 - Fixed-width monospaced bold typography to reduce layout jitter.
