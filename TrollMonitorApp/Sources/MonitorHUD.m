@@ -56,7 +56,8 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event { return nil; }
 - (BOOL)_isSystemWindow { return YES; }
 - (BOOL)_isWindowServerHostingManaged { return NO; }
-- (BOOL)_ignoresHitTest { return NO; }
+// Match TrollSpeed's system-level pass-through mechanism. The HUD is display-only.
+- (BOOL)_ignoresHitTest { return YES; }
 - (BOOL)_isSecure { return YES; }
 - (BOOL)_shouldCreateContextAsSecure { return YES; }
 @end
