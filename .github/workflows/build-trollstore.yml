@@ -1,5 +1,4 @@
 name: Build TrollMonitor TrollStore TIPA
-# Keep the workflow path in push filters so project configuration changes trigger builds.
 
 concurrency:
   group: trollmonitor-${{ github.ref }}
@@ -9,7 +8,6 @@ on:
   push:
     branches:
       - main
-      - trollstore-hud
     paths:
       - "TrollMonitorApp/**"
       - ".github/workflows/build-trollstore.yml"
@@ -88,4 +86,5 @@ jobs:
         with:
           name: TrollMonitor-TrollStore-TIPA
           path: TrollMonitor-unsigned.tipa
+          if-no-files-found: error
           retention-days: 14
