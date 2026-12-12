@@ -12,6 +12,7 @@ static id TMCreateBackdropFilter(NSString *name) {
 
 @implementation HUDBackdropLabel {
     BOOL _isColorInvertEnabled;
+    BOOL _textBackgroundEnabled;
     HUDBackdropView *_backdropView;
     CATextLayer *_backdropTextLayer;
 }
@@ -24,6 +25,11 @@ static id TMCreateBackdropFilter(NSString *name) {
     self = [super initWithFrame:frame];
     if (self) [self setupAppearance];
     return self;
+}
+- (void)setTextBackgroundEnabled:(BOOL)enabled {
+    if (_textBackgroundEnabled == enabled) return;
+    _textBackgroundEnabled = enabled;
+    [self setNeedsDisplay];
 }
 - (void)setColorInvertEnabled:(BOOL)colorInvertEnabled {
     if (_isColorInvertEnabled == colorInvertEnabled && ((_backdropView != nil) == colorInvertEnabled)) return;
@@ -122,8 +128,8 @@ static id TMCreateBackdropFilter(NSString *name) {
 // span the HUD width, but its unused area and the surrounding panel stay clear.
 - (void)drawTextInRect:(CGRect)rect {
     CGContextRef context = UIGraphicsGetCurrentContext();
-    if (context && self.font && self.text.length) {
-        NSArray<NSString *> *lines = [self.text componentsSeparatedByString:@"\\n"];
+    if (_textBackgroundEnabled && context && self.font && self.text.length) {
+        NSArray<NSString *> *lines = [self.text componentsSeparatedByString:@"\n"];
         CGFloat lineHeight = self.font.lineHeight;
         CGFloat y = rect.origin.y;
         NSDictionary *attributes = @{NSFontAttributeName: self.font};
