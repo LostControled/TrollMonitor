@@ -63,9 +63,12 @@ int main(int argc, char *argv[]) {
 @implementation MonitorViewController {
     UILabel *_status;
     UIButton *_toggle;
-    UISwitch *_cpuSwitch;
-    UISwitch *_ramSwitch;
-    UISwitch *_touchSwitch;
+    UIButton *_cpuCard;
+    UIButton *_ramCard;
+    UIButton *_touchCard;
+    BOOL _showCPU;
+    BOOL _showRAM;
+    BOOL _enableTouch;
     BOOL _enabled;
 }
 - (void)viewDidLoad {
@@ -98,35 +101,22 @@ int main(int argc, char *argv[]) {
     uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMEnableHUDTouch"] ? 4ULL : 0ULL);
     notify_set_state(TMOptionsNotifyToken, initialOptions);
 
-    UILabel *cpuLabel = [UILabel new];
-    cpuLabel.text = @"显示 CPU 各核心占用";
-    cpuLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:cpuLabel];
-    _cpuSwitch = [UISwitch new];
-    _cpuSwitch.on = [defaults boolForKey:@"TMShowCPU"];
-    _cpuSwitch.translatesAutoresizingMaskIntoConstraints = NO;
-    [_cpuSwitch addTarget:self action:@selector(displayOptionsChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.view addSubview:_cpuSwitch];
+    _showCPU = [defaults boolForKey:@"TMShowCPU"];
+    _showRAM = [defaults boolForKey:@"TMShowRAM"];
+    _enableTouch = [defaults boolForKey:@"TMEnableHUDTouch"];
 
-    UILabel *ramLabel = [UILabel new];
-    ramLabel.text = @"显示内存占用";
-    ramLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:ramLabel];
-    _ramSwitch = [UISwitch new];
-    _ramSwitch.on = [defaults boolForKey:@"TMShowRAM"];
-    _ramSwitch.translatesAutoresizingMaskIntoConstraints = NO;
-    [_ramSwitch addTarget:self action:@selector(displayOptionsChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.view addSubview:_ramSwitch];
+    _cpuCard = [self optionCardWithTitle:@"显示 CPU 各核心占用" enabled:_showCPU];
+    _ramCard = [self optionCardWithTitle:@"显示内存占用" enabled:_showRAM];
+    _touchCard = [self optionCardWithTitle:@"允许触摸调整悬浮窗位置" enabled:_enableTouch];
+    [_cpuCard addTarget:self action:@selector(toggleCPU) forControlEvents:UIControlEventTouchUpInside];
+    [_ramCard addTarget:self action:@selector(toggleRAM) forControlEvents:UIControlEventTouchUpInside];
+    [_touchCard addTarget:self action:@selector(toggleTouch) forControlEvents:UIControlEventTouchUpInside];
 
-    UILabel *touchLabel = [UILabel new];
-    touchLabel.text = @"允许触摸调整悬浮窗位置";
-    touchLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:touchLabel];
-    _touchSwitch = [UISwitch new];
-    _touchSwitch.on = [defaults boolForKey:@"TMEnableHUDTouch"];
-    _touchSwitch.translatesAutoresizingMaskIntoConstraints = NO;
-    [_touchSwitch addTarget:self action:@selector(displayOptionsChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.view addSubview:_touchSwitch];
+    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _touchCard]];
+    cards.axis = UILayoutConstraintAxisVertical;
+    cards.spacing = 12;
+    cards.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:cards];
 
     [NSLayoutConstraint activateConstraints:@[
         [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:36],
@@ -134,33 +124,65 @@ int main(int argc, char *argv[]) {
         [_status.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:18],
         [_status.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:20],
         [_status.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
-        [cpuLabel.topAnchor constraintEqualToAnchor:_status.bottomAnchor constant:26],
-        [cpuLabel.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:24],
-        [_cpuSwitch.centerYAnchor constraintEqualToAnchor:cpuLabel.centerYAnchor],
-        [_cpuSwitch.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-24],
-        [ramLabel.topAnchor constraintEqualToAnchor:cpuLabel.bottomAnchor constant:22],
-        [ramLabel.leadingAnchor constraintEqualToAnchor:cpuLabel.leadingAnchor],
-        [_ramSwitch.centerYAnchor constraintEqualToAnchor:ramLabel.centerYAnchor],
-        [_ramSwitch.trailingAnchor constraintEqualToAnchor:_cpuSwitch.trailingAnchor],
-        [touchLabel.topAnchor constraintEqualToAnchor:ramLabel.bottomAnchor constant:22],
-        [touchLabel.leadingAnchor constraintEqualToAnchor:cpuLabel.leadingAnchor],
-        [_touchSwitch.centerYAnchor constraintEqualToAnchor:touchLabel.centerYAnchor],
-        [_touchSwitch.trailingAnchor constraintEqualToAnchor:_cpuSwitch.trailingAnchor],
-        [_toggle.topAnchor constraintEqualToAnchor:touchLabel.bottomAnchor constant:32],
+        [cards.topAnchor constraintEqualToAnchor:_status.bottomAnchor constant:26],
+        [cards.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:20],
+        [cards.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
+        [_cpuCard.heightAnchor constraintEqualToConstant:64],
+        [_ramCard.heightAnchor constraintEqualToConstant:64],
+        [_touchCard.heightAnchor constraintEqualToConstant:64],
+        [_toggle.topAnchor constraintEqualToAnchor:cards.bottomAnchor constant:30],
         [_toggle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor]
     ]];
 }
-- (void)displayOptionsChanged:(UISwitch *)sender {
+- (UIButton *)optionCardWithTitle:(NSString *)title enabled:(BOOL)enabled {
+    UIButton *card = [UIButton buttonWithType:UIButtonTypeSystem];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    card.contentEdgeInsets = UIEdgeInsetsMake(10, 16, 10, 16);
+    card.layer.cornerRadius = 12.0;
+    card.layer.borderWidth = 0.5;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    card.titleLabel.numberOfLines = 2;
+    card.titleLabel.textAlignment = NSTextAlignmentLeft;
+    [self updateOptionCard:card title:title enabled:enabled];
+    return card;
+}
+- (void)updateOptionCard:(UIButton *)card title:(NSString *)title enabled:(BOOL)enabled {
+    NSString *state = enabled ? @"ON" : @"OFF";
+    NSString *value = [NSString stringWithFormat:@"%@\\n%@", title, state];
+    NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:value attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold],
+        NSForegroundColorAttributeName: UIColor.whiteColor
+    }];
+    [text addAttributes:@{
+        NSFontAttributeName: [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightMedium],
+        NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.78]
+    } range:NSMakeRange(title.length + 1, state.length)];
+    NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle.new];
+    paragraph.lineSpacing = 3;
+    [text addAttribute:NSParagraphStyleAttributeName value:paragraph range:NSMakeRange(0, text.length)];
+    [card setAttributedTitle:text forState:UIControlStateNormal];
+    card.backgroundColor = enabled
+        ? [UIColor colorWithRed:22.0/255.0 green:160.0/255.0 blue:133.0/255.0 alpha:1.0]
+        : [UIColor colorWithWhite:0.45 alpha:0.16];
+}
+- (void)publishDisplayOptions {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    [defaults setBool:_cpuSwitch.isOn forKey:@"TMShowCPU"];
-    [defaults setBool:_ramSwitch.isOn forKey:@"TMShowRAM"];
-    [defaults setBool:_touchSwitch.isOn forKey:@"TMEnableHUDTouch"];
+    [defaults setBool:_showCPU forKey:@"TMShowCPU"];
+    [defaults setBool:_showRAM forKey:@"TMShowRAM"];
+    [defaults setBool:_enableTouch forKey:@"TMEnableHUDTouch"];
     [defaults synchronize];
-    uint64_t options = (_cpuSwitch.isOn ? 1ULL : 0ULL) | (_ramSwitch.isOn ? 2ULL : 0ULL) | (_touchSwitch.isOn ? 4ULL : 0ULL);
+    uint64_t options = (_showCPU ? 1ULL : 0ULL) | (_showRAM ? 2ULL : 0ULL) | (_enableTouch ? 4ULL : 0ULL);
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
     notify_set_state(TMOptionsNotifyToken, options);
     notify_post(HUD_OPTIONS_NOTIFICATION);
+    [self updateOptionCard:_cpuCard title:@"显示 CPU 各核心占用" enabled:_showCPU];
+    [self updateOptionCard:_ramCard title:@"显示内存占用" enabled:_showRAM];
+    [self updateOptionCard:_touchCard title:@"允许触摸调整悬浮窗位置" enabled:_enableTouch];
 }
+- (void)toggleCPU { _showCPU = !_showCPU; [self publishDisplayOptions]; }
+- (void)toggleRAM { _showRAM = !_showRAM; [self publishDisplayOptions]; }
+- (void)toggleTouch { _enableTouch = !_enableTouch; [self publishDisplayOptions]; }
 - (void)toggleHUD {
     if (_enabled) {
         notify_post(HUD_STOP_NOTIFICATION);
