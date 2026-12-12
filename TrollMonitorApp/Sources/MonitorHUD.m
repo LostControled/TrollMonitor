@@ -105,7 +105,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         if ([defaults objectForKey:@"TrollMonitorHUDPositionX"] && [defaults objectForKey:@"TrollMonitorHUDPositionY"]) {
             CGFloat x = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionX"]));
-            CGFloat y = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionY"]));
+            CGFloat y = MIN(1.0, MAX(0.09, [defaults doubleForKey:@"TrollMonitorHUDPositionY"]));
             _panelCenterXConstraint.constant = (x - 0.5) * CGRectGetWidth(bounds);
             _panelTopConstraint.constant = y * CGRectGetHeight(bounds);
         }
@@ -184,7 +184,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
         CGFloat x = [defaults doubleForKey:@"TrollMonitorHUDPositionX"];
         CGFloat y = [defaults doubleForKey:@"TrollMonitorHUDPositionY"];
         _panelCenterXConstraint.constant = (MIN(1.0, MAX(0.0, x)) - 0.5) * CGRectGetWidth(self.view.bounds);
-        _panelTopConstraint.constant = MIN(1.0, MAX(0.0, y)) * CGRectGetHeight(self.view.bounds);
+        _panelTopConstraint.constant = MIN(1.0, MAX(0.09, y)) * CGRectGetHeight(self.view.bounds);
     }
     _positionInitialized = YES;
 
