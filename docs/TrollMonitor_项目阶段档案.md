@@ -117,7 +117,8 @@ TrollMonitor 是面向 iOS / iPadOS 的系统级悬浮监控实验项目。项�
 - 最新 HUD 修改：`7c7d9643a86d0e6e0403bacb80f572cb415ac592`
 - 修改内容：面板左边缘固定锚定；当 CPU 百分比从两位数变为 `100%`、文字宽度增加时，面板向右扩展，不再把整个 HUD 向左推移。
 - 位置控制：保留方向按钮，仍需在设备上确认调整位置与屏幕边界行为。
-- 最新代码触发的构建记录：[GitHub Actions 48927076475](https://github.com/LostControled/TrollMonitor/actions/runs/48927076475)。记录时该构建处于运行中，尚未取得最终结论。
+- 最新 HUD 代码提交 `7c7d9643a86d0e6e0403bacb80f572cb415ac592` 对应的 TIPA 构建：[Actions 48927076475](https://github.com/LostControled/TrollMonitor/actions/runs/48927076475)，结果 **success**。
+- 收敛为唯一 TrollStore 工作流后的验证构建：[Actions 48927300976](https://github.com/LostControled/TrollMonitor/actions/runs/48927300976)，归档更新时仍在执行 Xcode Build，尚无最终结论。
 - 唯一构建产物目标：`TrollMonitor-unsigned.tipa`，Actions artifact 名称为 `TrollMonitor-TrollStore-TIPA`。
 - Artifact 为临时文件，按 Actions 保留策略过期。
 
