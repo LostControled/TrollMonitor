@@ -94,7 +94,7 @@ int main(int argc, char *argv[]) {
     if ([defaults objectForKey:@"TMShowCPU"] == nil) [defaults setBool:YES forKey:@"TMShowCPU"];
     if ([defaults objectForKey:@"TMShowRAM"] == nil) [defaults setBool:YES forKey:@"TMShowRAM"];
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
-    uint64_t initialOptions = (defaults.boolForKey(@"TMShowCPU") ? 1ULL : 0ULL) | (defaults.boolForKey(@"TMShowRAM") ? 2ULL : 0ULL);
+    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL);
     notify_set_state(TMOptionsNotifyToken, initialOptions);
 
     UILabel *cpuLabel = [UILabel new];
