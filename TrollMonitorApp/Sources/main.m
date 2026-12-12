@@ -19,38 +19,22 @@ extern int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t *, gid_t);
 static int TMPositionNotifyToken = NOTIFY_TOKEN_INVALID;
 static int TMOptionsNotifyToken = NOTIFY_TOKEN_INVALID;
 
-static NSString *SpawnHUD(void) {
+static BOOL SpawnHUD(void) {
     char executable[PATH_MAX] = {0};
     uint32_t size = sizeof(executable);
-    if (_NSGetExecutablePath(executable, &size) != 0) {
-        return [NSString stringWithFormat:@"_NSGetExecutablePath: failed (buffer=%u)", size];
-    }
-
+    if (_NSGetExecutablePath(executable, &size) != 0) return NO;
     posix_spawnattr_t attr;
-    int initRC = posix_spawnattr_init(&attr);
-    if (initRC != 0) {
-        return [NSString stringWithFormat:@"posix_spawnattr_init: %d (%s)", initRC, strerror(initRC)];
-    }
-
-    int personaRC = posix_spawnattr_set_persona_np(&attr, ROOT_PERSONA, PERSONA_OVERRIDE);
-    int uidRC = posix_spawnattr_set_persona_uid_np(&attr, 0);
-    int gidRC = posix_spawnattr_set_persona_gid_np(&attr, 0);
-    int pgroupRC = posix_spawnattr_setpgroup(&attr, 0);
-    int flagsRC = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
-
+    if (posix_spawnattr_init(&attr) != 0) return NO;
+    posix_spawnattr_set_persona_np(&attr, ROOT_PERSONA, PERSONA_OVERRIDE);
+    posix_spawnattr_set_persona_uid_np(&attr, 0);
+    posix_spawnattr_set_persona_gid_np(&attr, 0);
+    posix_spawnattr_setpgroup(&attr, 0);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
     pid_t pid = 0;
     char *args[] = { executable, "-hud", NULL };
     int spawnRC = posix_spawn(&pid, executable, NULL, &attr, args, environ);
-    int destroyRC = posix_spawnattr_destroy(&attr);
-
-    return [NSString stringWithFormat:@"HUD 启动诊断\npersona: %d (%s)\npersona uid: %d (%s)\npersona gid: %d (%s)\nsetpgroup: %d (%s)\nsetflags: %d (%s)\nposix_spawn: %d (%s)\npid: %d\nattr_destroy: %d",
-        personaRC, personaRC ? strerror(personaRC) : "OK",
-        uidRC, uidRC ? strerror(uidRC) : "OK",
-        gidRC, gidRC ? strerror(gidRC) : "OK",
-        pgroupRC, pgroupRC ? strerror(pgroupRC) : "OK",
-        flagsRC, flagsRC ? strerror(flagsRC) : "OK",
-        spawnRC, spawnRC ? strerror(spawnRC) : "OK",
-        pid, destroyRC];
+    posix_spawnattr_destroy(&attr);
+    return spawnRC == 0;
 }
 
 int main(int argc, char *argv[]) {
@@ -63,12 +47,12 @@ int main(int argc, char *argv[]) {
 @interface MonitorViewController : UIViewController
 @end
 @implementation MonitorViewController {
-    UILabel *_status;
     UIButton *_toggle;
     UIButton *_cpuCard;
     UIButton *_ramCard;
     UIButton *_downloadCard;
     UIButton *_invertCard;
+    UIButton *_textBackgroundCard;
     UIButton *_upButton;
     UIButton *_downButton;
     UIButton *_leftButton;
@@ -77,6 +61,7 @@ int main(int argc, char *argv[]) {
     BOOL _showRAM;
     BOOL _downloadOnly;
     BOOL _invertColors;
+    BOOL _textBackgroundEnabled;
     BOOL _enabled;
 }
 - (void)viewDidLoad {
@@ -88,14 +73,6 @@ int main(int argc, char *argv[]) {
     title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
     title.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:title];
-    _status = [UILabel new];
-    _status.text = @"悬浮监控未启动";
-    _status.numberOfLines = 0;
-    _status.textAlignment = NSTextAlignmentLeft;
-    _status.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
-    _status.lineBreakMode = NSLineBreakByCharWrapping;
-    _status.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:_status];
     _toggle = [UIButton buttonWithType:UIButtonTypeSystem];
     [_toggle setTitle:@"启动悬浮监控" forState:UIControlStateNormal];
     _toggle.translatesAutoresizingMaskIntoConstraints = NO;
@@ -108,24 +85,28 @@ int main(int argc, char *argv[]) {
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
     if ([defaults objectForKey:@"TMDownloadOnly"] == nil) [defaults setBool:NO forKey:@"TMDownloadOnly"];
     if ([defaults objectForKey:@"TMInvertColors"] == nil) [defaults setBool:NO forKey:@"TMInvertColors"];
-    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMDownloadOnly"] ? 4ULL : 0ULL) | ([defaults boolForKey:@"TMInvertColors"] ? 8ULL : 0ULL);
+    if ([defaults objectForKey:@"TMTextBackground"] == nil) [defaults setBool:YES forKey:@"TMTextBackground"];
+    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMDownloadOnly"] ? 4ULL : 0ULL) | ([defaults boolForKey:@"TMInvertColors"] ? 8ULL : 0ULL) | ([defaults boolForKey:@"TMTextBackground"] ? 16ULL : 0ULL);
     notify_set_state(TMOptionsNotifyToken, initialOptions);
 
     _showCPU = [defaults boolForKey:@"TMShowCPU"];
     _showRAM = [defaults boolForKey:@"TMShowRAM"];
     _downloadOnly = [defaults boolForKey:@"TMDownloadOnly"];
     _invertColors = [defaults boolForKey:@"TMInvertColors"];
+    _textBackgroundEnabled = [defaults boolForKey:@"TMTextBackground"];
 
     _cpuCard = [self optionCardWithTitle:@"显示 CPU 各核心占用" enabled:_showCPU];
     _ramCard = [self optionCardWithTitle:@"显示内存占用" enabled:_showRAM];
     _downloadCard = [self optionCardWithTitle:@"网速仅显示下载" enabled:_downloadOnly];
     _invertCard = [self optionCardWithTitle:@"实时反色（跟随屏幕背景）" enabled:_invertColors];
+    _textBackgroundCard = [self optionCardWithTitle:@"文字下方淡色背景" enabled:_textBackgroundEnabled];
+    [_textBackgroundCard addTarget:self action:@selector(toggleTextBackground) forControlEvents:UIControlEventTouchUpInside];
     [_invertCard addTarget:self action:@selector(toggleInvertColors) forControlEvents:UIControlEventTouchUpInside];
     [_cpuCard addTarget:self action:@selector(toggleCPU) forControlEvents:UIControlEventTouchUpInside];
     [_ramCard addTarget:self action:@selector(toggleRAM) forControlEvents:UIControlEventTouchUpInside];
     [_downloadCard addTarget:self action:@selector(toggleDownload) forControlEvents:UIControlEventTouchUpInside];
 
-    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _downloadCard, _invertCard]];
+    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _downloadCard, _invertCard, _textBackgroundCard]];
     UILabel *positionTitle = [UILabel new];
     positionTitle.text = @"悬浮窗位置";
     positionTitle.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
@@ -154,16 +135,14 @@ int main(int argc, char *argv[]) {
     [NSLayoutConstraint activateConstraints:@[
         [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:36],
         [title.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [_status.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:18],
-        [_status.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:20],
-        [_status.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
-        [cards.topAnchor constraintEqualToAnchor:_status.bottomAnchor constant:26],
+        [cards.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:26],
         [cards.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:20],
         [cards.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
         [_cpuCard.heightAnchor constraintEqualToConstant:64],
         [_ramCard.heightAnchor constraintEqualToConstant:64],
         [_downloadCard.heightAnchor constraintEqualToConstant:64],
         [_invertCard.heightAnchor constraintEqualToConstant:64],
+        [_textBackgroundCard.heightAnchor constraintEqualToConstant:64],
         [positionTitle.topAnchor constraintEqualToAnchor:cards.bottomAnchor constant:24],
         [positionTitle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [directionPad.topAnchor constraintEqualToAnchor:positionTitle.bottomAnchor constant:10],
@@ -216,8 +195,9 @@ int main(int argc, char *argv[]) {
     [defaults setBool:_showRAM forKey:@"TMShowRAM"];
     [defaults setBool:_downloadOnly forKey:@"TMDownloadOnly"];
     [defaults setBool:_invertColors forKey:@"TMInvertColors"];
+    [defaults setBool:_textBackgroundEnabled forKey:@"TMTextBackground"];
     [defaults synchronize];
-    uint64_t options = (_showCPU ? 1ULL : 0ULL) | (_showRAM ? 2ULL : 0ULL) | (_downloadOnly ? 4ULL : 0ULL) | (_invertColors ? 8ULL : 0ULL);
+    uint64_t options = (_showCPU ? 1ULL : 0ULL) | (_showRAM ? 2ULL : 0ULL) | (_downloadOnly ? 4ULL : 0ULL) | (_invertColors ? 8ULL : 0ULL) | (_textBackgroundEnabled ? 16ULL : 0ULL);
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
     notify_set_state(TMOptionsNotifyToken, options);
     notify_post(HUD_OPTIONS_NOTIFICATION);
@@ -225,13 +205,13 @@ int main(int argc, char *argv[]) {
     [self updateOptionCard:_ramCard title:@"显示内存占用" enabled:_showRAM];
     [self updateOptionCard:_downloadCard title:@"网速仅显示下载" enabled:_downloadOnly];
     [self updateOptionCard:_invertCard title:@"实时反色（跟随屏幕背景）" enabled:_invertColors];
-    // Keep the invert card state synchronized with persisted settings.
-    for (UIView *view in _downloadCard.superview.subviews) { (void)view; }
+    [self updateOptionCard:_textBackgroundCard title:@"文字下方淡色背景" enabled:_textBackgroundEnabled];
 }
 - (void)toggleCPU { _showCPU = !_showCPU; [self publishDisplayOptions]; }
 - (void)toggleRAM { _showRAM = !_showRAM; [self publishDisplayOptions]; }
 - (void)toggleDownload { _downloadOnly = !_downloadOnly; [self publishDisplayOptions]; }
 - (void)toggleInvertColors { _invertColors = !_invertColors; [self publishDisplayOptions]; }
+- (void)toggleTextBackground { _textBackgroundEnabled = !_textBackgroundEnabled; [self publishDisplayOptions]; }
 - (UIButton *)directionButton:(NSString *)title action:(SEL)action {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
@@ -255,12 +235,10 @@ int main(int argc, char *argv[]) {
     if (_enabled) {
         notify_post(HUD_STOP_NOTIFICATION);
         _enabled = NO;
-        _status.text = @"已发送关闭指令";
         [_toggle setTitle:@"启动悬浮监控" forState:UIControlStateNormal];
     } else {
-        NSString *diagnostic = SpawnHUD();
-        _status.text = diagnostic;
-        if ([diagnostic containsString:@"posix_spawn: 0 (OK)"]) {
+        BOOL started = SpawnHUD();
+        if (started) {
             _enabled = YES;
             [_toggle setTitle:@"关闭悬浮监控" forState:UIControlStateNormal];
         } else {
