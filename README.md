@@ -16,7 +16,7 @@ TrollMonitor is an experimental system-wide floating monitor for iOS/iPadOS, dis
 
 ## Current features
 
-- Per-core CPU utilization.
+- Per-core CPU utilization, displayed without leading zeroes or a percent sign.
 - RAM used / physical memory total.
 - Network download and upload rates, with a download-only option.
 - FPS counter.
