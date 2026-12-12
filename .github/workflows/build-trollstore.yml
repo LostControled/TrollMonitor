@@ -8,6 +8,7 @@ concurrency:
 on:
   push:
     branches:
+      - main
       - trollstore-hud
     paths:
       - "TrollMonitorApp/**"
@@ -20,6 +21,30 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Prepare app icon
+        run: |
+          ICON_DIR="TrollMonitorApp/Sources/Assets.xcassets/AppIcon.appiconset"
+          mkdir -p "$ICON_DIR"
+          curl -fL "https://upload.wikimedia.org/wikipedia/commons/d/df/Orange_tabby_cat_closeup.jpg" -o /tmp/trollmonitor-hakimi.jpg
+          sips -c 2000 2000 --cropOffset 0 0 /tmp/trollmonitor-hakimi.jpg --out "$ICON_DIR/AppIcon.png" >/dev/null
+          sips -z 1024 1024 "$ICON_DIR/AppIcon.png" >/dev/null
+          cat > "$ICON_DIR/Contents.json" <<'EOF'
+          {
+            "images" : [
+              {
+                "filename" : "AppIcon.png",
+                "idiom" : "universal",
+                "platform" : "ios",
+                "size" : "1024x1024"
+              }
+            ],
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          EOF
 
       - name: Install build tools
         run: |
