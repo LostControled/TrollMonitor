@@ -15,6 +15,8 @@ extern int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t *, gid_t);
 #define PERSONA_OVERRIDE 1
 #define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
 #define HUD_OPTIONS_NOTIFICATION "com.lostcontroled.trollmonitor.options"
+#define HUD_POSITION_NOTIFICATION "com.lostcontroled.trollmonitor.position"
+static int TMPositionNotifyToken = NOTIFY_TOKEN_INVALID;
 static int TMOptionsNotifyToken = NOTIFY_TOKEN_INVALID;
 
 static NSString *SpawnHUD(void) {
@@ -65,10 +67,14 @@ int main(int argc, char *argv[]) {
     UIButton *_toggle;
     UIButton *_cpuCard;
     UIButton *_ramCard;
-    UIButton *_touchCard;
+    UIButton *_downloadCard;
+    UIButton *_upButton;
+    UIButton *_downButton;
+    UIButton *_leftButton;
+    UIButton *_rightButton;
     BOOL _showCPU;
     BOOL _showRAM;
-    BOOL _enableTouch;
+    BOOL _downloadOnly;
     BOOL _enabled;
 }
 - (void)viewDidLoad {
@@ -98,21 +104,42 @@ int main(int argc, char *argv[]) {
     if ([defaults objectForKey:@"TMShowCPU"] == nil) [defaults setBool:YES forKey:@"TMShowCPU"];
     if ([defaults objectForKey:@"TMShowRAM"] == nil) [defaults setBool:YES forKey:@"TMShowRAM"];
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
-    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMEnableHUDTouch"] ? 4ULL : 0ULL);
+    if ([defaults objectForKey:@"TMDownloadOnly"] == nil) [defaults setBool:NO forKey:@"TMDownloadOnly"];
+    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMDownloadOnly"] ? 4ULL : 0ULL);
     notify_set_state(TMOptionsNotifyToken, initialOptions);
 
     _showCPU = [defaults boolForKey:@"TMShowCPU"];
     _showRAM = [defaults boolForKey:@"TMShowRAM"];
-    _enableTouch = [defaults boolForKey:@"TMEnableHUDTouch"];
+    _downloadOnly = [defaults boolForKey:@"TMDownloadOnly"];
 
     _cpuCard = [self optionCardWithTitle:@"显示 CPU 各核心占用" enabled:_showCPU];
     _ramCard = [self optionCardWithTitle:@"显示内存占用" enabled:_showRAM];
-    _touchCard = [self optionCardWithTitle:@"允许触摸调整悬浮窗位置" enabled:_enableTouch];
+    _downloadCard = [self optionCardWithTitle:@"网速仅显示下载" enabled:_downloadOnly];
     [_cpuCard addTarget:self action:@selector(toggleCPU) forControlEvents:UIControlEventTouchUpInside];
     [_ramCard addTarget:self action:@selector(toggleRAM) forControlEvents:UIControlEventTouchUpInside];
-    [_touchCard addTarget:self action:@selector(toggleTouch) forControlEvents:UIControlEventTouchUpInside];
+    [_downloadCard addTarget:self action:@selector(toggleDownload) forControlEvents:UIControlEventTouchUpInside];
 
-    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _touchCard]];
+    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _downloadCard]];
+    UILabel *positionTitle = [UILabel new];
+    positionTitle.text = @"悬浮窗位置";
+    positionTitle.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    positionTitle.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:positionTitle];
+    _upButton = [self directionButton:@"↑" action:@selector(moveUp)];
+    _downButton = [self directionButton:@"↓" action:@selector(moveDown)];
+    _leftButton = [self directionButton:@"←" action:@selector(moveLeft)];
+    _rightButton = [self directionButton:@"→" action:@selector(moveRight)];
+    UIStackView *horizontal = [[UIStackView alloc] initWithArrangedSubviews:@[_leftButton, _downButton, _rightButton]];
+    horizontal.axis = UILayoutConstraintAxisHorizontal;
+    horizontal.spacing = 12;
+    horizontal.distribution = UIStackViewDistributionFillEqually;
+    horizontal.translatesAutoresizingMaskIntoConstraints = NO;
+    UIStackView *directionPad = [[UIStackView alloc] initWithArrangedSubviews:@[_upButton, horizontal]];
+    directionPad.axis = UILayoutConstraintAxisVertical;
+    directionPad.spacing = 8;
+    directionPad.alignment = UIStackViewAlignmentCenter;
+    directionPad.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:directionPad];
     cards.axis = UILayoutConstraintAxisVertical;
     cards.spacing = 12;
     cards.translatesAutoresizingMaskIntoConstraints = NO;
@@ -129,8 +156,18 @@ int main(int argc, char *argv[]) {
         [cards.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
         [_cpuCard.heightAnchor constraintEqualToConstant:64],
         [_ramCard.heightAnchor constraintEqualToConstant:64],
-        [_touchCard.heightAnchor constraintEqualToConstant:64],
-        [_toggle.topAnchor constraintEqualToAnchor:cards.bottomAnchor constant:30],
+        [_downloadCard.heightAnchor constraintEqualToConstant:64],
+        [positionTitle.topAnchor constraintEqualToAnchor:cards.bottomAnchor constant:24],
+        [positionTitle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [directionPad.topAnchor constraintEqualToAnchor:positionTitle.bottomAnchor constant:10],
+        [horizontal.widthAnchor constraintEqualToConstant:180],
+        [_upButton.widthAnchor constraintEqualToConstant:52],
+        [_upButton.heightAnchor constraintEqualToConstant:44],
+        [_downButton.widthAnchor constraintEqualToConstant:52],
+        [_downButton.heightAnchor constraintEqualToConstant:44],
+        [_leftButton.heightAnchor constraintEqualToConstant:44],
+        [_rightButton.heightAnchor constraintEqualToConstant:44],
+        [_toggle.topAnchor constraintEqualToAnchor:directionPad.bottomAnchor constant:24],
         [_toggle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor]
     ]];
 }
@@ -149,7 +186,7 @@ int main(int argc, char *argv[]) {
 }
 - (void)updateOptionCard:(UIButton *)card title:(NSString *)title enabled:(BOOL)enabled {
     NSString *state = enabled ? @"ON" : @"OFF";
-    NSString *value = [NSString stringWithFormat:@"%@\\n%@", title, state];
+    NSString *value = [NSString stringWithFormat:@"%@\n%@", title, state];
     NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:value attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold],
         NSForegroundColorAttributeName: UIColor.whiteColor
@@ -170,19 +207,38 @@ int main(int argc, char *argv[]) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults setBool:_showCPU forKey:@"TMShowCPU"];
     [defaults setBool:_showRAM forKey:@"TMShowRAM"];
-    [defaults setBool:_enableTouch forKey:@"TMEnableHUDTouch"];
+    [defaults setBool:_downloadOnly forKey:@"TMDownloadOnly"];
     [defaults synchronize];
-    uint64_t options = (_showCPU ? 1ULL : 0ULL) | (_showRAM ? 2ULL : 0ULL) | (_enableTouch ? 4ULL : 0ULL);
+    uint64_t options = (_showCPU ? 1ULL : 0ULL) | (_showRAM ? 2ULL : 0ULL) | (_downloadOnly ? 4ULL : 0ULL);
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
     notify_set_state(TMOptionsNotifyToken, options);
     notify_post(HUD_OPTIONS_NOTIFICATION);
     [self updateOptionCard:_cpuCard title:@"显示 CPU 各核心占用" enabled:_showCPU];
     [self updateOptionCard:_ramCard title:@"显示内存占用" enabled:_showRAM];
-    [self updateOptionCard:_touchCard title:@"允许触摸调整悬浮窗位置" enabled:_enableTouch];
+    [self updateOptionCard:_downloadCard title:@"网速仅显示下载" enabled:_downloadOnly];
 }
 - (void)toggleCPU { _showCPU = !_showCPU; [self publishDisplayOptions]; }
 - (void)toggleRAM { _showRAM = !_showRAM; [self publishDisplayOptions]; }
-- (void)toggleTouch { _enableTouch = !_enableTouch; [self publishDisplayOptions]; }
+- (void)toggleDownload { _downloadOnly = !_downloadOnly; [self publishDisplayOptions]; }
+- (UIButton *)directionButton:(NSString *)title action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightSemibold];
+    button.backgroundColor = [UIColor secondarySystemBackgroundColor];
+    button.layer.cornerRadius = 10;
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+- (void)moveHUD:(uint64_t)direction {
+    if (TMPositionNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_POSITION_NOTIFICATION, &TMPositionNotifyToken);
+    notify_set_state(TMPositionNotifyToken, direction);
+    notify_post(HUD_POSITION_NOTIFICATION);
+}
+- (void)moveUp { [self moveHUD:1]; }
+- (void)moveDown { [self moveHUD:2]; }
+- (void)moveLeft { [self moveHUD:3]; }
+- (void)moveRight { [self moveHUD:4]; }
 - (void)toggleHUD {
     if (_enabled) {
         notify_post(HUD_STOP_NOTIFICATION);
