@@ -173,7 +173,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _readout.numberOfLines = 0;
     _readout.textAlignment = NSTextAlignmentLeft;
     _readout.textColor = UIColor.whiteColor;
-    _readout.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightSemibold];
+    _readout.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBold];
     _readout.adjustsFontSizeToFitWidth = YES;
     _readout.minimumScaleFactor = 0.85;
     _readout.backgroundColor = UIColor.clearColor;
@@ -252,7 +252,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     BOOL invertColors = (TMHUDDisplayOptions & 8ULL) != 0;
     [_readout setColorInvertEnabled:invertColors];
     ((UIVisualEffectView *)_panel).effect = invertColors ? nil : [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
-    _readout.font = [UIFont monospacedSystemFontOfSize:13 weight:(invertColors ? UIFontWeightMedium : UIFontWeightRegular)];
+    _readout.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBold];
     NSMutableString *text = [NSMutableString string];
 
     if (showCPU) {
