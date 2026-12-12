@@ -13,6 +13,9 @@
 #import <sys/socket.h>
 
 #define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
+#define HUD_OPTIONS_NOTIFICATION "com.lostcontroled.trollmonitor.options"
+static int TMHUDOptionsNotifyToken = NOTIFY_TOKEN_INVALID;
+static uint64_t TMHUDDisplayOptions = 3ULL;
 
 typedef struct {
     uint64_t inputBytes;
@@ -243,9 +246,11 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
 }
 
 - (void)updateReadout {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    BOOL showCPU = [defaults objectForKey:@"TMShowCPU"] ? [defaults boolForKey:@"TMShowCPU"] : YES;
-    BOOL showRAM = [defaults objectForKey:@"TMShowRAM"] ? [defaults boolForKey:@"TMShowRAM"] : YES;
+    if (TMHUDOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMHUDOptionsNotifyToken);
+    uint64_t receivedOptions = TMHUDDisplayOptions;
+    if (notify_get_state(TMHUDOptionsNotifyToken, &receivedOptions) == NOTIFY_STATUS_OK) TMHUDDisplayOptions = receivedOptions;
+    BOOL showCPU = (TMHUDDisplayOptions & 1ULL) != 0;
+    BOOL showRAM = (TMHUDDisplayOptions & 2ULL) != 0;
     NSMutableString *text = [NSMutableString string];
 
     if (showCPU) {
