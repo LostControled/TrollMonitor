@@ -14,6 +14,7 @@
 
 #define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
 #define HUD_OPTIONS_NOTIFICATION "com.lostcontroled.trollmonitor.options"
+#define HUD_POSITION_NOTIFICATION "com.lostcontroled.trollmonitor.position"
 static int TMHUDOptionsNotifyToken = NOTIFY_TOKEN_INVALID;
 static uint64_t TMHUDDisplayOptions = 3ULL;
 
@@ -51,12 +52,10 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIViewController *controller = self.rootViewController;
     UIView *panel = [controller valueForKey:@"_panel"];
-    if (TMHUDOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check("com.lostcontroled.trollmonitor.options", &TMHUDOptionsNotifyToken);
-    uint64_t options = TMHUDDisplayOptions;
-    notify_get_state(TMHUDOptionsNotifyToken, &options);
-    TMHUDDisplayOptions = options;
-    if (!(options & 4ULL)) return nil;
     if (!panel || panel.hidden || panel.alpha < 0.01 || !panel.userInteractionEnabled) return nil;
+    return nil;
+    /* HUD is intentionally non-interactive; position is controlled by the app buttons. */
+    if (NO) return nil;
     CGPoint panelPoint = [panel convertPoint:point fromView:self];
     if (![panel pointInside:panelPoint withEvent:event]) return nil;
     return [panel hitTest:panelPoint withEvent:event];
@@ -89,6 +88,7 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
     BOOL _networkBaselineReady;
     CFIndex _previousDirtyFrameCount;
     BOOL _fpsBaselineReady;
+    int _positionNotifyToken;
 }
 - (BOOL)shouldAutorotate { return NO; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskPortrait; }
@@ -205,56 +205,41 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     }
     _positionInitialized = YES;
 
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handlePanelTap:)];
-    [_panel addGestureRecognizer:tap];
-    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePanelPan:)];
-    [_panel addGestureRecognizer:pan];
+    _positionNotifyToken = NOTIFY_TOKEN_INVALID;
+    notify_register_dispatch(HUD_POSITION_NOTIFICATION, &_positionNotifyToken, dispatch_get_main_queue(), ^(int token) {
+        uint64_t direction = 0;
+        if (notify_get_state(token, &direction) == NOTIFY_STATUS_OK) [self movePanel:direction];
+    });
     [self startOrientationObserver];
     [self applyOrientation:_orientation duration:0];
     [self updateReadout];
     _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(updateReadout) userInfo:nil repeats:YES];
 }
-- (void)handlePanelTap:(UITapGestureRecognizer *)tap {
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(blurPanel) object:nil];
-    _isFocused = YES;
-    [UIView animateWithDuration:0.18 animations:^{
-        self->_panel.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.84];
-        self->_panel.transform = CGAffineTransformMakeScale(1.04, 1.04);
-    }];
-    [self performSelector:@selector(blurPanel) withObject:nil afterDelay:3.0];
-}
-
-- (void)blurPanel {
-    _isFocused = NO;
-    [UIView animateWithDuration:0.25 animations:^{
-        self->_panel.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.68];
-        self->_panel.transform = CGAffineTransformIdentity;
-    }];
-}
-
-- (void)handlePanelPan:(UIPanGestureRecognizer *)pan {
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(blurPanel) object:nil];
-
-    CGPoint translation = [pan translationInView:self.view];
+- (void)movePanel:(uint64_t)direction {
+    if (!_panel || !_panel.superview) return;
     CGFloat width = CGRectGetWidth(self.view.bounds);
     CGFloat height = CGRectGetHeight(self.view.bounds);
     CGFloat panelWidth = CGRectGetWidth(_panel.bounds);
     CGFloat panelHeight = CGRectGetHeight(_panel.bounds);
-    CGFloat centerX = width * 0.5 + _panelCenterXConstraint.constant + translation.x;
-    CGFloat top = _panelTopConstraint.constant + translation.y;
+    CGFloat centerX = width * 0.5 + _panelCenterXConstraint.constant;
+    CGFloat top = _panelTopConstraint.constant;
+    CGFloat step = 16.0;
+    switch (direction) {
+        case 1: top -= step; break;
+        case 2: top += step; break;
+        case 3: centerX -= step; break;
+        case 4: centerX += step; break;
+        default: return;
+    }
     centerX = MIN(width - panelWidth * 0.5, MAX(panelWidth * 0.5, centerX));
     top = MIN(height - panelHeight, MAX(0.09 * height, top));
     _panelCenterXConstraint.constant = centerX - width * 0.5;
     _panelTopConstraint.constant = top;
-    [pan setTranslation:CGPointZero inView:self.view];
-
-    if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
-        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-        [defaults setDouble:(width > 0 ? centerX / width : 0.5) forKey:@"TrollMonitorHUDPositionX"];
-        [defaults setDouble:(height > 0 ? top / height : 0.09) forKey:@"TrollMonitorHUDPositionY"];
-        [defaults synchronize];
-        [self performSelector:@selector(blurPanel) withObject:nil afterDelay:3.0];
-    }
+    [UIView animateWithDuration:0.12 animations:^{ [self.view layoutIfNeeded]; }];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setDouble:(width > 0 ? centerX / width : 0.5) forKey:@"TrollMonitorHUDPositionX"];
+    [defaults setDouble:(height > 0 ? top / height : 0.09) forKey:@"TrollMonitorHUDPositionY"];
+    [defaults synchronize];
 }
 
 - (void)updateReadout {
@@ -334,7 +319,11 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _previousOutputBytes = network.outputBytes;
     _networkBaselineReady = YES;
 
-    [text appendFormat:@"↓%@  ↑%@", TMFormatRate(downRate), TMFormatRate(upRate)];
+    if (TMHUDDisplayOptions & 4ULL) {
+        [text appendFormat:@"↓%@", TMFormatRate(downRate)];
+    } else {
+        [text appendFormat:@"↓%@  ↑%@", TMFormatRate(downRate), TMFormatRate(upRate)];
+    }
 
     // TrollSpeed-style compact mode: with both system metrics hidden, show network only.
     if (showCPU || showRAM) {
@@ -362,6 +351,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
 }
 - (void)dealloc {
     [_timer invalidate];
+    if (_positionNotifyToken != NOTIFY_TOKEN_INVALID) notify_cancel(_positionNotifyToken);
     if ([_orientationObserver respondsToSelector:NSSelectorFromString(@"invalidate")])
         ((void (*)(id, SEL))objc_msgSend)(_orientationObserver, NSSelectorFromString(@"invalidate"));
     if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
