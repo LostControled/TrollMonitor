@@ -4,6 +4,7 @@
 #import <mach/mach_host.h>
 #import <notify.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <dlfcn.h>
 #import <unistd.h>
 #import <math.h>
