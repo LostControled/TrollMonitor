@@ -217,55 +217,70 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
 }
 
 - (void)updateReadout {
-    natural_t count = 0;
-    processor_info_array_t info = NULL;
-    mach_msg_type_number_t infoCount = 0;
-    kern_return_t kr = host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &count, &info, &infoCount);
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    BOOL showCPU = [defaults objectForKey:@"TMShowCPU"] ? [defaults boolForKey:@"TMShowCPU"] : YES;
+    BOOL showRAM = [defaults objectForKey:@"TMShowRAM"] ? [defaults boolForKey:@"TMShowRAM"] : YES;
     NSMutableString *text = [NSMutableString string];
-    if (kr == KERN_SUCCESS && info) {
-        processor_cpu_load_info_t current = (processor_cpu_load_info_t)info;
-        processor_cpu_load_info_t previous = (processor_cpu_load_info_t)_previousCPU;
-        NSUInteger coresPerRow = (count + 1) / 2;
-        [text appendString:@"CPU  "];
-        for (natural_t i = 0; i < count; i++) {
-            uint64_t user = current[i].cpu_ticks[CPU_STATE_USER];
-            uint64_t system = current[i].cpu_ticks[CPU_STATE_SYSTEM];
-            uint64_t nice = current[i].cpu_ticks[CPU_STATE_NICE];
-            uint64_t idle = current[i].cpu_ticks[CPU_STATE_IDLE];
-            uint64_t busyDelta = 0, totalDelta = 0;
-            if (_previousCPU && i < _cpuCount) {
-                uint64_t oldBusy = previous[i].cpu_ticks[CPU_STATE_USER] + previous[i].cpu_ticks[CPU_STATE_SYSTEM] + previous[i].cpu_ticks[CPU_STATE_NICE];
-                uint64_t oldTotal = oldBusy + previous[i].cpu_ticks[CPU_STATE_IDLE];
-                uint64_t newBusy = user + system + nice;
-                uint64_t newTotal = newBusy + idle;
-                busyDelta = newBusy >= oldBusy ? newBusy - oldBusy : 0;
-                totalDelta = newTotal >= oldTotal ? newTotal - oldTotal : 0;
+
+    if (showCPU) {
+        natural_t count = 0;
+        processor_info_array_t info = NULL;
+        mach_msg_type_number_t infoCount = 0;
+        kern_return_t kr = host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &count, &info, &infoCount);
+        if (kr == KERN_SUCCESS && info) {
+            processor_cpu_load_info_t current = (processor_cpu_load_info_t)info;
+            processor_cpu_load_info_t previous = (processor_cpu_load_info_t)_previousCPU;
+            NSUInteger coresPerRow = (count + 1) / 2;
+            [text appendString:@"CPU  "];
+            for (natural_t i = 0; i < count; i++) {
+                uint64_t user = current[i].cpu_ticks[CPU_STATE_USER];
+                uint64_t system = current[i].cpu_ticks[CPU_STATE_SYSTEM];
+                uint64_t nice = current[i].cpu_ticks[CPU_STATE_NICE];
+                uint64_t idle = current[i].cpu_ticks[CPU_STATE_IDLE];
+                uint64_t busyDelta = 0, totalDelta = 0;
+                if (_previousCPU && i < _cpuCount) {
+                    uint64_t oldBusy = previous[i].cpu_ticks[CPU_STATE_USER] + previous[i].cpu_ticks[CPU_STATE_SYSTEM] + previous[i].cpu_ticks[CPU_STATE_NICE];
+                    uint64_t oldTotal = oldBusy + previous[i].cpu_ticks[CPU_STATE_IDLE];
+                    uint64_t newBusy = user + system + nice;
+                    uint64_t newTotal = newBusy + idle;
+                    busyDelta = newBusy >= oldBusy ? newBusy - oldBusy : 0;
+                    totalDelta = newTotal >= oldTotal ? newTotal - oldTotal : 0;
+                }
+                double percent = totalDelta ? 100.0 * (double)busyDelta / (double)totalDelta : 0.0;
+                if (i == coresPerRow) [text appendString:@"\n     "];
+                else if (i > 0) [text appendString:@"  "];
+                [text appendFormat:@"C%u %02.0f%%", i, percent];
             }
-            double percent = totalDelta ? 100.0 * (double)busyDelta / (double)totalDelta : 0.0;
-            if (i == coresPerRow) [text appendString:@"\n     "];
-            else if (i > 0) [text appendString:@"  "];
-            [text appendFormat:@"C%u %02.0f%%", i, percent];
-            if (i + 1 == count) [text appendString:@"\n"];
+            [text appendString:@"\n"];
+            if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
+            _previousCPU = info;
+            _previousCount = infoCount;
+            _cpuCount = count;
+        } else {
+            [text appendString:@"CPU 数据暂不可用\n"];
+            if (info) vm_deallocate(mach_task_self(), (vm_address_t)info, (vm_size_t)infoCount * sizeof(integer_t));
         }
-        if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
-        _previousCPU = info;
-        _previousCount = infoCount;
-        _cpuCount = count;
-    } else {
-        [text appendString:@"CPU 数据暂不可用\n"];
-        if (info) vm_deallocate(mach_task_self(), (vm_address_t)info, (vm_size_t)infoCount * sizeof(integer_t));
+    } else if (_previousCPU) {
+        vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
+        _previousCPU = NULL;
+        _previousCount = 0;
+        _cpuCount = 0;
     }
-    vm_statistics64_data_t vm = {0};
-    mach_msg_type_number_t vmCount = HOST_VM_INFO64_COUNT;
-    uint64_t physical = NSProcessInfo.processInfo.physicalMemory;
-    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &vmCount) == KERN_SUCCESS) {
-        uint64_t page = (uint64_t)vm_page_size;
-        uint64_t reclaimable = (uint64_t)(vm.free_count + vm.speculative_count + vm.purgeable_count) * page;
-        uint64_t used = physical > reclaimable ? physical - reclaimable : 0;
-        [text appendFormat:@"RAM  %.2f / %.2f GB", (double)used / 1e9, (double)physical / 1e9];
-    } else {
-        [text appendString:@"RAM 数据暂不可用"];
+
+    if (showRAM) {
+        vm_statistics64_data_t vm = {0};
+        mach_msg_type_number_t vmCount = HOST_VM_INFO64_COUNT;
+        uint64_t physical = NSProcessInfo.processInfo.physicalMemory;
+        if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &vmCount) == KERN_SUCCESS) {
+            uint64_t page = (uint64_t)vm_page_size;
+            uint64_t reclaimable = (uint64_t)(vm.free_count + vm.speculative_count + vm.purgeable_count) * page;
+            uint64_t used = physical > reclaimable ? physical - reclaimable : 0;
+            [text appendFormat:@"RAM  %.2f / %.2f GB\n", (double)used / 1e9, (double)physical / 1e9];
+        } else {
+            [text appendString:@"RAM 数据暂不可用\n"];
+        }
     }
+
     TMNetworkBytes network = TMGetNetworkBytes();
     uint64_t downRate = 0, upRate = 0;
     if (_networkBaselineReady) {
@@ -276,22 +291,30 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _previousOutputBytes = network.outputBytes;
     _networkBaselineReady = YES;
 
-    double fps = 0.0;
-    void *fpsSymbol = dlsym(RTLD_DEFAULT, "CARenderServerGetDirtyFrameCount");
-    if (fpsSymbol) {
-        CFIndex (*getDirtyFrameCount)(void *) = (CFIndex (*)(void *))fpsSymbol;
-        CFIndex currentFrames = getDirtyFrameCount(NULL);
-        if (_fpsBaselineReady) {
-            CFIndex delta = currentFrames - _previousDirtyFrameCount;
-            if (delta > 0) fps = (double)delta;
+    [text appendFormat:@"↓%@  ↑%@", TMFormatRate(downRate), TMFormatRate(upRate)];
+
+    // TrollSpeed-style compact mode: with both system metrics hidden, show network only.
+    if (showCPU || showRAM) {
+        double fps = 0.0;
+        dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW);
+        void *fpsSymbol = dlsym(RTLD_DEFAULT, "CARenderServerGetDirtyFrameCount");
+        if (fpsSymbol) {
+            CFIndex (*getDirtyFrameCount)(void *) = (CFIndex (*)(void *))fpsSymbol;
+            CFIndex currentFrames = getDirtyFrameCount(NULL);
+            if (_fpsBaselineReady) {
+                CFIndex delta = currentFrames - _previousDirtyFrameCount;
+                if (delta > 0) fps = (double)delta;
+            }
+            _previousDirtyFrameCount = currentFrames;
+            _fpsBaselineReady = YES;
+            double maxFPS = UIScreen.mainScreen.maximumFramesPerSecond;
+            if (maxFPS > 0 && fps > maxFPS) fps = maxFPS;
         }
-        _previousDirtyFrameCount = currentFrames;
-        _fpsBaselineReady = YES;
-        double maxFPS = UIScreen.mainScreen.maximumFramesPerSecond;
-        if (maxFPS > 0 && fps > maxFPS) fps = maxFPS;
+        [text appendFormat:@"   %2.0f FPS", fps];
+    } else {
+        _fpsBaselineReady = NO;
     }
 
-    [text appendFormat:@"  ↓%@ ↑%@  %2.0f FPS", TMFormatRate(downRate), TMFormatRate(upRate), fps];
     _readout.text = text;
 }
 - (void)dealloc {
