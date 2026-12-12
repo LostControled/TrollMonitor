@@ -50,15 +50,8 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
 @end
 @implementation TMHUDWindow
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
-    UIViewController *controller = self.rootViewController;
-    UIView *panel = [controller valueForKey:@"_panel"];
-    if (!panel || panel.hidden || panel.alpha < 0.01 || !panel.userInteractionEnabled) return nil;
+    // The HUD never captures touches. Move it with the four controls in the main app.
     return nil;
-    /* HUD is intentionally non-interactive; position is controlled by the app buttons. */
-    if (NO) return nil;
-    CGPoint panelPoint = [panel convertPoint:point fromView:self];
-    if (![panel pointInside:panelPoint withEvent:event]) return nil;
-    return [panel hitTest:panelPoint withEvent:event];
 }
 - (BOOL)_isSystemWindow { return YES; }
 - (BOOL)_isWindowServerHostingManaged { return NO; }
