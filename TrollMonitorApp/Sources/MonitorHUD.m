@@ -78,7 +78,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     if (!observerClass) return;
 
     _orientationObserver = [[observerClass alloc] init];
-    __weak typeof(self) weakSelf = self;
+    __unsafe_unretained typeof(self) weakSelf = self;
     void (^handler)(id) = ^(id update) {
         NSInteger value = [[update valueForKey:@"orientation"] integerValue];
         NSTimeInterval duration = [[update valueForKey:@"duration"] doubleValue];
@@ -177,6 +177,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     if ([_orientationObserver respondsToSelector:NSSelectorFromString(@"invalidate")])
         ((void (*)(id, SEL))objc_msgSend)(_orientationObserver, NSSelectorFromString(@"invalidate"));
     if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
+    [super dealloc];
 }
 @end
 
@@ -200,7 +201,8 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     Class hostClass = objc_getClass("SBSAccessibilityWindowHostingController");
     if (!hostClass) return NO;
     _hostingController = [[hostClass alloc] init];
-    unsigned int contextID = (unsigned int)[self.window performSelector:NSSelectorFromString(@"_contextId")];
+    SEL contextSelector = NSSelectorFromString(@"_contextId");
+    unsigned int contextID = ((unsigned int (*)(id, SEL))objc_msgSend)(self.window, contextSelector);
     double level = self.window.windowLevel;
     SEL selector = NSSelectorFromString(@"registerWindowWithContextID:atLevel:");
     if ([_hostingController respondsToSelector:selector]) {
