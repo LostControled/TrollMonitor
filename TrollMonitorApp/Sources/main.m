@@ -61,6 +61,8 @@ int main(int argc, char *argv[]) {
 @implementation MonitorViewController {
     UILabel *_status;
     UIButton *_toggle;
+    UISwitch *_cpuSwitch;
+    UISwitch *_ramSwitch;
     BOOL _enabled;
 }
 - (void)viewDidLoad {
@@ -85,15 +87,54 @@ int main(int argc, char *argv[]) {
     _toggle.translatesAutoresizingMaskIntoConstraints = NO;
     [_toggle addTarget:self action:@selector(toggleHUD) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_toggle];
+
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if ([defaults objectForKey:@"TMShowCPU"] == nil) [defaults setBool:YES forKey:@"TMShowCPU"];
+    if ([defaults objectForKey:@"TMShowRAM"] == nil) [defaults setBool:YES forKey:@"TMShowRAM"];
+
+    UILabel *cpuLabel = [UILabel new];
+    cpuLabel.text = @"显示 CPU 各核心占用";
+    cpuLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:cpuLabel];
+    _cpuSwitch = [UISwitch new];
+    _cpuSwitch.on = [defaults boolForKey:@"TMShowCPU"];
+    _cpuSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    [_cpuSwitch addTarget:self action:@selector(displayOptionsChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.view addSubview:_cpuSwitch];
+
+    UILabel *ramLabel = [UILabel new];
+    ramLabel.text = @"显示内存占用";
+    ramLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:ramLabel];
+    _ramSwitch = [UISwitch new];
+    _ramSwitch.on = [defaults boolForKey:@"TMShowRAM"];
+    _ramSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    [_ramSwitch addTarget:self action:@selector(displayOptionsChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.view addSubview:_ramSwitch];
+
     [NSLayoutConstraint activateConstraints:@[
-        [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:48],
+        [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:36],
         [title.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [_status.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:24],
+        [_status.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:18],
         [_status.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:20],
         [_status.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
-        [_toggle.topAnchor constraintEqualToAnchor:_status.bottomAnchor constant:28],
+        [cpuLabel.topAnchor constraintEqualToAnchor:_status.bottomAnchor constant:26],
+        [cpuLabel.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:24],
+        [_cpuSwitch.centerYAnchor constraintEqualToAnchor:cpuLabel.centerYAnchor],
+        [_cpuSwitch.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-24],
+        [ramLabel.topAnchor constraintEqualToAnchor:cpuLabel.bottomAnchor constant:22],
+        [ramLabel.leadingAnchor constraintEqualToAnchor:cpuLabel.leadingAnchor],
+        [_ramSwitch.centerYAnchor constraintEqualToAnchor:ramLabel.centerYAnchor],
+        [_ramSwitch.trailingAnchor constraintEqualToAnchor:_cpuSwitch.trailingAnchor],
+        [_toggle.topAnchor constraintEqualToAnchor:ramLabel.bottomAnchor constant:32],
         [_toggle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor]
     ]];
+}
+- (void)displayOptionsChanged:(UISwitch *)sender {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setBool:_cpuSwitch.isOn forKey:@"TMShowCPU"];
+    [defaults setBool:_ramSwitch.isOn forKey:@"TMShowRAM"];
+    [defaults synchronize];
 }
 - (void)toggleHUD {
     if (_enabled) {
