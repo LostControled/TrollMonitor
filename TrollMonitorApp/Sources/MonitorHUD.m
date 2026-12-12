@@ -299,7 +299,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
                 }
                 double percent = totalDelta ? 100.0 * (double)busyDelta / (double)totalDelta : 0.0;
                 if (i == coresPerRow) [text appendString:@"\n     "];
-                else if (i > 0) [text appendString:@"  "];
+                else if (i > 0) [text appendString:@" "];
                 [text appendFormat:@"C%u %-3.0f", i, percent];
             }
             [text appendString:@"\n"];
