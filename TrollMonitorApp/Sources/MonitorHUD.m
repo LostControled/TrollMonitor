@@ -79,7 +79,7 @@ static NSString *TMFixedWidthField(NSString *value, NSUInteger width) {
     id _orientationObserver;
     UIView *_panel;
     NSLayoutConstraint *_panelTopConstraint;
-    NSLayoutConstraint *_panelCenterXConstraint;
+    NSLayoutConstraint *_panelLeadingConstraint;
     BOOL _positionInitialized;
     BOOL _isFocused;
     UIInterfaceOrientation _orientation;
@@ -119,13 +119,16 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     [self.view setHidden:YES];
     self.view.transform = CGAffineTransformIdentity;
     self.view.bounds = bounds;
-    if (_panelTopConstraint && _panelCenterXConstraint) {
+    if (_panelTopConstraint && _panelLeadingConstraint) {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         if ([defaults objectForKey:@"TrollMonitorHUDPositionX"] && [defaults objectForKey:@"TrollMonitorHUDPositionY"]) {
             CGFloat x = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionX"]));
             CGFloat y = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionY"]));
-            _panelCenterXConstraint.constant = (x - 0.5) * CGRectGetWidth(bounds);
+            CGFloat maxLeading = MAX(0.0, CGRectGetWidth(bounds) - CGRectGetWidth(_panel.bounds));
+            _panelLeadingConstraint.constant = MIN(maxLeading, x * CGRectGetWidth(bounds));
             _panelTopConstraint.constant = y * CGRectGetHeight(bounds);
+        } else {
+            _panelLeadingConstraint.constant = 12.0;
         }
     }
     [self.view setNeedsLayout];
@@ -186,10 +189,10 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _readout.translatesAutoresizingMaskIntoConstraints = NO;
     [_panel addSubview:_readout];
 
-    _panelCenterXConstraint = [_panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor constant:0];
+    _panelLeadingConstraint = [_panel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:12.0];
     _panelTopConstraint = [_panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:92];
     [NSLayoutConstraint activateConstraints:@[
-        _panelCenterXConstraint,
+        _panelLeadingConstraint,
         _panelTopConstraint,
         [_panel.widthAnchor constraintLessThanOrEqualToAnchor:self.view.widthAnchor constant:-24],
         [_readout.leadingAnchor constraintEqualToAnchor:_panel.leadingAnchor constant:11],
@@ -199,10 +202,22 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     ]];
 
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    if ([defaults objectForKey:@"TrollMonitorHUDPositionX"] && [defaults objectForKey:@"TrollMonitorHUDPositionY"]) {
-        CGFloat x = [defaults doubleForKey:@"TrollMonitorHUDPositionX"];
+    // Migrate the previous normalized center-X value to a left-edge position.
+    // The panel is laid out first so its actual width is known.
+    [self.view layoutIfNeeded];
+    CGFloat screenWidth = CGRectGetWidth(self.view.bounds);
+    CGFloat panelWidth = CGRectGetWidth(_panel.bounds);
+    if ([defaults objectForKey:@"TrollMonitorHUDPositionX"]) {
+        CGFloat oldCenterX = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionX"])) * screenWidth;
+        CGFloat migratedLeading = oldCenterX - panelWidth * 0.5;
+        _panelLeadingConstraint.constant = MIN(MAX(0.0, screenWidth - panelWidth), MAX(0.0, migratedLeading));
+        [defaults setDouble:(screenWidth > 0 ? _panelLeadingConstraint.constant / screenWidth : 0.0)
+                     forKey:@"TrollMonitorHUDPositionX"];
+    } else {
+        _panelLeadingConstraint.constant = 12.0;
+    }
+    if ([defaults objectForKey:@"TrollMonitorHUDPositionY"]) {
         CGFloat y = [defaults doubleForKey:@"TrollMonitorHUDPositionY"];
-        _panelCenterXConstraint.constant = (MIN(1.0, MAX(0.0, x)) - 0.5) * CGRectGetWidth(self.view.bounds);
         _panelTopConstraint.constant = MIN(1.0, MAX(0.0, y)) * CGRectGetHeight(self.view.bounds);
     }
     _positionInitialized = YES;
@@ -223,23 +238,23 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     CGFloat height = CGRectGetHeight(self.view.bounds);
     CGFloat panelWidth = CGRectGetWidth(_panel.bounds);
     CGFloat panelHeight = CGRectGetHeight(_panel.bounds);
-    CGFloat centerX = width * 0.5 + _panelCenterXConstraint.constant;
+    CGFloat leading = _panelLeadingConstraint.constant;
     CGFloat top = _panelTopConstraint.constant;
     CGFloat step = 24.0;
     switch (direction) {
         case 1: top -= step; break;
         case 2: top += step; break;
-        case 3: centerX -= step; break;
-        case 4: centerX += step; break;
+        case 3: leading -= step; break;
+        case 4: leading += step; break;
         default: return;
     }
-    centerX = MIN(width - panelWidth * 0.5, MAX(panelWidth * 0.5, centerX));
+    leading = MIN(width - panelWidth, MAX(0.0, leading));
     top = MIN(height - panelHeight, MAX(0.0, top));
-    _panelCenterXConstraint.constant = centerX - width * 0.5;
+    _panelLeadingConstraint.constant = leading;
     _panelTopConstraint.constant = top;
     [UIView animateWithDuration:0.12 animations:^{ [self.view layoutIfNeeded]; }];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    [defaults setDouble:(width > 0 ? centerX / width : 0.5) forKey:@"TrollMonitorHUDPositionX"];
+    [defaults setDouble:(width > 0 ? leading / width : 0.0) forKey:@"TrollMonitorHUDPositionX"];
     [defaults setDouble:(height > 0 ? top / height : 0.09) forKey:@"TrollMonitorHUDPositionY"];
     [defaults synchronize];
 }
