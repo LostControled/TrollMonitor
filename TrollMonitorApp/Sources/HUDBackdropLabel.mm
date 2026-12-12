@@ -103,6 +103,7 @@ static id TMCreateBackdropFilter(NSString *name) {
 - (void)setText:(NSString *)text {
     [super setText:text];
     [self updateBackdropText];
+    [self setNeedsDisplay];
 }
 - (void)setAttributedText:(NSAttributedString *)attributedText {
     [super setAttributedText:attributedText];
@@ -114,6 +115,36 @@ static id TMCreateBackdropFilter(NSString *name) {
 - (void)setFont:(UIFont *)font {
     [super setFont:font];
     [self updateBackdropText];
+    [self setNeedsDisplay];
+}
+
+// Draw a restrained backing only beneath occupied text lines. The label may
+// span the HUD width, but its unused area and the surrounding panel stay clear.
+- (void)drawTextInRect:(CGRect)rect {
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    if (context && self.font && self.text.length) {
+        NSArray<NSString *> *lines = [self.text componentsSeparatedByString:@"\\n"];
+        CGFloat lineHeight = self.font.lineHeight;
+        CGFloat y = rect.origin.y;
+        NSDictionary *attributes = @{NSFontAttributeName: self.font};
+        for (NSString *line in lines) {
+            if (line.length) {
+                CGFloat lineWidth = [line sizeWithAttributes:attributes].width;
+                CGRect backing = CGRectMake(rect.origin.x - 4.0,
+                                            y + MAX(0.0, (lineHeight - self.font.lineHeight) * 0.5),
+                                            lineWidth + 8.0,
+                                            lineHeight + 2.0);
+                CGContextSaveGState(context);
+                CGContextSetAlpha(context, _isColorInvertEnabled ? 0.10 : 0.17);
+                [[UIColor blackColor] setFill];
+                UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:backing cornerRadius:3.5];
+                [path fill];
+                CGContextRestoreGState(context);
+            }
+            y += lineHeight;
+        }
+    }
+    [super drawTextInRect:rect];
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
