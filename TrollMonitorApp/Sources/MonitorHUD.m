@@ -116,7 +116,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         if ([defaults objectForKey:@"TrollMonitorHUDPositionX"] && [defaults objectForKey:@"TrollMonitorHUDPositionY"]) {
             CGFloat x = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionX"]));
-            CGFloat y = MIN(1.0, MAX(0.09, [defaults doubleForKey:@"TrollMonitorHUDPositionY"]));
+            CGFloat y = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionY"]));
             _panelCenterXConstraint.constant = (x - 0.5) * CGRectGetWidth(bounds);
             _panelTopConstraint.constant = y * CGRectGetHeight(bounds);
         }
@@ -195,7 +195,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
         CGFloat x = [defaults doubleForKey:@"TrollMonitorHUDPositionX"];
         CGFloat y = [defaults doubleForKey:@"TrollMonitorHUDPositionY"];
         _panelCenterXConstraint.constant = (MIN(1.0, MAX(0.0, x)) - 0.5) * CGRectGetWidth(self.view.bounds);
-        _panelTopConstraint.constant = MIN(1.0, MAX(0.09, y)) * CGRectGetHeight(self.view.bounds);
+        _panelTopConstraint.constant = MIN(1.0, MAX(0.0, y)) * CGRectGetHeight(self.view.bounds);
     }
     _positionInitialized = YES;
 
@@ -217,7 +217,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     CGFloat panelHeight = CGRectGetHeight(_panel.bounds);
     CGFloat centerX = width * 0.5 + _panelCenterXConstraint.constant;
     CGFloat top = _panelTopConstraint.constant;
-    CGFloat step = 16.0;
+    CGFloat step = 24.0;
     switch (direction) {
         case 1: top -= step; break;
         case 2: top += step; break;
@@ -226,7 +226,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
         default: return;
     }
     centerX = MIN(width - panelWidth * 0.5, MAX(panelWidth * 0.5, centerX));
-    top = MIN(height - panelHeight, MAX(0.09 * height, top));
+    top = MIN(height - panelHeight, MAX(0.0, top));
     _panelCenterXConstraint.constant = centerX - width * 0.5;
     _panelTopConstraint.constant = top;
     [UIView animateWithDuration:0.12 animations:^{ [self.view layoutIfNeeded]; }];
@@ -367,6 +367,10 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     self.window = [[TMHUDWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = [TMHUDController new];
+    // The HUD is display-only: disable event delivery at the window level,
+    // not merely its hitTest implementation, so underlying apps receive touches.
+    self.window.userInteractionEnabled = NO;
+    self.window.rootViewController.view.userInteractionEnabled = NO;
     [self.window setWindowLevel:10000010.0];
     [self.window setHidden:NO];
     Class hostClass = objc_getClass("SBSAccessibilityWindowHostingController");
