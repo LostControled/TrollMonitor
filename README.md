@@ -35,7 +35,7 @@ Latest HUD code change:
 - Commit: `7c7d9643a86d0e6e0403bacb80f572cb415ac592`
 - Change: anchor the HUD panel to a fixed left edge so wider CPU values (for example, 100%) expand to the right rather than shifting the entire HUD left.
 - Workflow: [TrollStore TIPA build](https://github.com/LostControled/TrollMonitor/actions/workflows/build-trollstore.yml)
-- The build for this change must complete before the updated package can be considered verified.
+- The fixed-left code revision built successfully as a TrollStore TIPA in [Actions run 48927076475](https://github.com/LostControled/TrollMonitor/actions/runs/48927076475). The consolidated single-workflow verification run is [48927300976](https://github.com/LostControled/TrollMonitor/actions/runs/48927300976) and is still running.
 
 Only the TrollStore TIPA workflow remains. Its artifact is temporary and expires according to GitHub Actions retention.
 
