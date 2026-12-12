@@ -65,6 +65,7 @@ int main(int argc, char *argv[]) {
     UIButton *_toggle;
     UISwitch *_cpuSwitch;
     UISwitch *_ramSwitch;
+    UISwitch *_touchSwitch;
     BOOL _enabled;
 }
 - (void)viewDidLoad {
@@ -94,7 +95,7 @@ int main(int argc, char *argv[]) {
     if ([defaults objectForKey:@"TMShowCPU"] == nil) [defaults setBool:YES forKey:@"TMShowCPU"];
     if ([defaults objectForKey:@"TMShowRAM"] == nil) [defaults setBool:YES forKey:@"TMShowRAM"];
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
-    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL);
+    uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMEnableHUDTouch"] ? 4ULL : 0ULL);
     notify_set_state(TMOptionsNotifyToken, initialOptions);
 
     UILabel *cpuLabel = [UILabel new];
@@ -117,6 +118,16 @@ int main(int argc, char *argv[]) {
     [_ramSwitch addTarget:self action:@selector(displayOptionsChanged:) forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:_ramSwitch];
 
+    UILabel *touchLabel = [UILabel new];
+    touchLabel.text = @"允许触摸调整悬浮窗位置";
+    touchLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:touchLabel];
+    _touchSwitch = [UISwitch new];
+    _touchSwitch.on = [defaults boolForKey:@"TMEnableHUDTouch"];
+    _touchSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    [_touchSwitch addTarget:self action:@selector(displayOptionsChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.view addSubview:_touchSwitch];
+
     [NSLayoutConstraint activateConstraints:@[
         [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:36],
         [title.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
@@ -131,7 +142,11 @@ int main(int argc, char *argv[]) {
         [ramLabel.leadingAnchor constraintEqualToAnchor:cpuLabel.leadingAnchor],
         [_ramSwitch.centerYAnchor constraintEqualToAnchor:ramLabel.centerYAnchor],
         [_ramSwitch.trailingAnchor constraintEqualToAnchor:_cpuSwitch.trailingAnchor],
-        [_toggle.topAnchor constraintEqualToAnchor:ramLabel.bottomAnchor constant:32],
+        [touchLabel.topAnchor constraintEqualToAnchor:ramLabel.bottomAnchor constant:22],
+        [touchLabel.leadingAnchor constraintEqualToAnchor:cpuLabel.leadingAnchor],
+        [_touchSwitch.centerYAnchor constraintEqualToAnchor:touchLabel.centerYAnchor],
+        [_touchSwitch.trailingAnchor constraintEqualToAnchor:_cpuSwitch.trailingAnchor],
+        [_toggle.topAnchor constraintEqualToAnchor:touchLabel.bottomAnchor constant:32],
         [_toggle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor]
     ]];
 }
@@ -139,8 +154,9 @@ int main(int argc, char *argv[]) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults setBool:_cpuSwitch.isOn forKey:@"TMShowCPU"];
     [defaults setBool:_ramSwitch.isOn forKey:@"TMShowRAM"];
+    [defaults setBool:_touchSwitch.isOn forKey:@"TMEnableHUDTouch"];
     [defaults synchronize];
-    uint64_t options = (_cpuSwitch.isOn ? 1ULL : 0ULL) | (_ramSwitch.isOn ? 2ULL : 0ULL);
+    uint64_t options = (_cpuSwitch.isOn ? 1ULL : 0ULL) | (_ramSwitch.isOn ? 2ULL : 0ULL) | (_touchSwitch.isOn ? 4ULL : 0ULL);
     if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
     notify_set_state(TMOptionsNotifyToken, options);
     notify_post(HUD_OPTIONS_NOTIFICATION);
