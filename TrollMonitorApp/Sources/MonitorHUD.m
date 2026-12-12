@@ -28,6 +28,8 @@
     processor_info_array_t _previousCPU;
     mach_msg_type_number_t _previousCount;
 }
+- (BOOL)shouldAutorotate { return YES; }
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskAll; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
@@ -39,9 +41,9 @@
     [self.view addSubview:panel];
     _readout = [UILabel new];
     _readout.numberOfLines = 0;
-    _readout.textAlignment = NSTextAlignmentCenter;
+    _readout.textAlignment = NSTextAlignmentLeft;
     _readout.textColor = UIColor.whiteColor;
-    _readout.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightSemibold];
+    _readout.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightSemibold];
     _readout.translatesAutoresizingMaskIntoConstraints = NO;
     [panel addSubview:_readout];
     [NSLayoutConstraint activateConstraints:@[
@@ -65,7 +67,8 @@
     if (kr == KERN_SUCCESS && info) {
         processor_cpu_load_info_t current = (processor_cpu_load_info_t)info;
         processor_cpu_load_info_t previous = (processor_cpu_load_info_t)_previousCPU;
-        [text appendString:@"CPU "];
+        NSUInteger coresPerRow = (count + 1) / 2;
+        [text appendString:@"CPU  "];
         for (natural_t i = 0; i < count; i++) {
             uint64_t user = current[i].cpu_ticks[CPU_STATE_USER];
             uint64_t system = current[i].cpu_ticks[CPU_STATE_SYSTEM];
@@ -81,7 +84,10 @@
                 totalDelta = newTotal >= oldTotal ? newTotal - oldTotal : 0;
             }
             double percent = totalDelta ? 100.0 * (double)busyDelta / (double)totalDelta : 0.0;
-            [text appendFormat:@"C%u %02.0f%%%@", i, percent, (i + 1 == count ? @"\n" : @"  ")];
+            if (i == coresPerRow) [text appendString:@"\n     "];
+            else if (i > 0) [text appendString:@"  "];
+            [text appendFormat:@"C%u %02.0f%%", i, percent];
+            if (i + 1 == count) [text appendString:@"\n"];
         }
         if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
         _previousCPU = info;
