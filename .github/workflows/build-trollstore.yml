@@ -1,4 +1,5 @@
 name: Build TrollMonitor TrollStore TIPA
+# Keep the workflow path in push filters so project configuration changes trigger builds.
 
 concurrency:
   group: trollmonitor-${{ github.ref }}
