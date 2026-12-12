@@ -47,6 +47,11 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
     return [NSString stringWithFormat:@"%.2f MB/s", (double)bytesPerSecond / (1024.0 * 1024.0)];
 }
 
+static NSString *TMFixedWidthField(NSString *value, NSUInteger width) {
+    if (value.length >= width) return value;
+    return [value stringByPaddingToLength:width withString:@" " startingAtIndex:0];
+}
+
 @interface TMHUDWindow : UIWindow
 @end
 @implementation TMHUDWindow
@@ -319,10 +324,13 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _previousOutputBytes = network.outputBytes;
     _networkBaselineReady = YES;
 
+    // Fixed-width network fields prevent changing rates/units from shifting FPS.
+    NSString *downloadField = TMFixedWidthField([@"↓" stringByAppendingString:TMFormatRate(downRate)], 12);
     if (TMHUDDisplayOptions & 4ULL) {
-        [text appendFormat:@"↓%@", TMFormatRate(downRate)];
+        [text appendString:downloadField];
     } else {
-        [text appendFormat:@"↓%@  ↑%@", TMFormatRate(downRate), TMFormatRate(upRate)];
+        NSString *uploadField = TMFixedWidthField([@"↑" stringByAppendingString:TMFormatRate(upRate)], 12);
+        [text appendFormat:@"%@  %@", downloadField, uploadField];
     }
 
     // TrollSpeed-style compact mode: with both system metrics hidden, show network only.
@@ -342,7 +350,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
             double maxFPS = UIScreen.mainScreen.maximumFramesPerSecond;
             if (maxFPS > 0 && fps > maxFPS) fps = maxFPS;
         }
-        [text appendFormat:@"   %2.0f FPS", fps];
+        [text appendFormat:@"   %2.0f", fps];
     } else {
         _fpsBaselineReady = NO;
     }
