@@ -133,17 +133,39 @@ static id TMCreateBackdropFilter(NSString *name) {
         CGFloat lineHeight = self.font.lineHeight;
         CGFloat y = rect.origin.y;
         NSDictionary *attributes = @{NSFontAttributeName: self.font};
+        NSCharacterSet *whitespace = NSCharacterSet.whitespaceAndNewlineCharacterSet;
         for (NSString *line in lines) {
-            if (line.length) {
-                CGFloat lineWidth = [line sizeWithAttributes:attributes].width;
-                CGRect backing = CGRectMake(rect.origin.x - 4.0,
+            NSUInteger length = line.length;
+            NSUInteger index = 0;
+            while (index < length) {
+                // Skip spaces first: they must remain completely transparent.
+                unichar character = [line characterAtIndex:index];
+                if ([whitespace characterIsMember:character]) {
+                    index++;
+                    continue;
+                }
+
+                // Find one uninterrupted run of visible characters.
+                NSUInteger start = index;
+                while (index < length &&
+                       ![whitespace characterIsMember:[line characterAtIndex:index]]) {
+                    index++;
+                }
+                NSRange prefixRange = NSMakeRange(0, start);
+                NSRange runRange = NSMakeRange(start, index - start);
+                CGFloat xOffset = [[line substringWithRange:prefixRange] sizeWithAttributes:attributes].width;
+                CGFloat runWidth = [[line substringWithRange:runRange] sizeWithAttributes:attributes].width;
+
+                // Draw only beneath this text run; gaps between words and
+                // trailing fixed-width padding are not included.
+                CGRect backing = CGRectMake(rect.origin.x + xOffset - 2.0,
                                             y + MAX(0.0, (lineHeight - self.font.lineHeight) * 0.5),
-                                            lineWidth + 8.0,
+                                            runWidth + 4.0,
                                             lineHeight + 2.0);
                 CGContextSaveGState(context);
                 CGContextSetAlpha(context, _isColorInvertEnabled ? 0.10 : 0.17);
                 [[UIColor blackColor] setFill];
-                UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:backing cornerRadius:3.5];
+                UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:backing cornerRadius:2.5];
                 [path fill];
                 CGContextRestoreGState(context);
             }
