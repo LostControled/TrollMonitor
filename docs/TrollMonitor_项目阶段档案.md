@@ -2,13 +2,13 @@
 
 **记录日期：** 2026-12-12  
 **仓库：** https://github.com/LostControled/TrollMonitor  
-**工作分支：** `trollstore-hud`  
-**本阶段代码基准：** `0d6281bc78ad0a570cf73a85db6a072953959149`  
+**主线：** `main`（唯一开发与发布主线）  
+**最新 HUD 修改：** `7c7d9643a86d0e6e0403bacb80f572cb415ac592`  
 **最近构建：** GitHub Actions run [48925192133](https://github.com/LostControled/TrollMonitor/actions/runs/48925192133)，结果 success。
 
 ## 1. 项目定位
 
-TrollMonitor 是面向 iOS / iPadOS 的系统级悬浮监控实验项目。当前分支目标是通过 TrollStore 分发和启动 HUD，在不依赖越狱环境的前提下验证系统级悬浮显示能力。
+TrollMonitor 是面向 iOS / iPadOS 的系统级悬浮监控实验项目。项目仅通过 TrollStore 分发和启动 HUD，在不依赖越狱环境的前提下验证系统级悬浮显示能力。
 
 当前 XcodeGen 工程配置：
 - App：TrollMonitor
@@ -18,7 +18,7 @@ TrollMonitor 是面向 iOS / iPadOS 的系统级悬浮监控实验项目。当�
 - 目标设备：iPhone / iPad（设备族 1、2）
 - 构建：XcodeGen 生成工程，GitHub Actions macOS 15 runner 编译并打包 TrollStore TIPA。
 
-仓库历史中仍保留早期 Theos/rootless 方案文件和说明；本档案以 `trollstore-hud` 分支当前 XcodeGen 工程与 Actions 工作流为准。
+仓库中曾存在早期 Theos/rootless 构建工作流；现已移除非 TrollStore 构建工作流，`main` 是唯一主线，唯一正式构建目标为 TrollStore TIPA。
 
 ## 2. 当前界面效果
 
@@ -101,6 +101,7 @@ TrollMonitor 是面向 iOS / iPadOS 的系统级悬浮监控实验项目。当�
 | 03:14 | `74f93710b2`、`ee8b7d5d34` | 去除整块背景，改为文字局部淡色背景 |
 | 03:21–03:22 | `5477d6f932` 至 `762fb24e94` | 增加文字背景开关、修复多行背景绘制、移除启动诊断输出 |
 | 03:27 | `0d6281bc78` | 按连续非空白文字段绘制底影，空格及尾部空白不纳入背景 |
+| 03:47 | `7c7d9643a8` | HUD 面板改为固定左边缘锚定；CPU 数值增宽时只向右扩展，避免 100% 等宽值将整个界面向左顶移 |
 
 ### 关键问题与修复脉络
 
@@ -111,18 +112,20 @@ TrollMonitor 是面向 iOS / iPadOS 的系统级悬浮监控实验项目。当�
 5. **空格也出现底影：** 最新提交将每行拆分为连续非空白文字段，分别绘制底影。
 6. **触摸被 HUD 阻挡、拖动定位不可靠：** 改用方向键定位，并增加窗口触摸透传处理。
 
-## 6. 最新构建记录
+## 6. 最新修改与构建记录
 
-- Commit：`0d6281bc78ad0a570cf73a85db6a072953959149`
-- Actions Run：`48925192133`
-- Job：`build`
-- 结果：**success**
-- 成功步骤：生成 Xcode 工程、Build app、Package TrollStore TIPA、Upload TIPA。
-- Artifact：`TrollMonitor-TrollStore-TIPA`
-- Artifact ID：`16595366756`
-- 构建记录：[GitHub Actions 48925192133](https://github.com/LostControled/TrollMonitor/actions/runs/48925192133)
+- 最新 HUD 修改：`7c7d9643a86d0e6e0403bacb80f572cb415ac592`
+- 修改内容：面板左边缘固定锚定；当 CPU 百分比从两位数变为 `100%`、文字宽度增加时，面板向右扩展，不再把整个 HUD 向左推移。
+- 位置控制：保留方向按钮，仍需在设备上确认调整位置与屏幕边界行为。
+- 最新代码触发的构建记录：[GitHub Actions 48927076475](https://github.com/LostControled/TrollMonitor/actions/runs/48927076475)。记录时该构建处于运行中，尚未取得最终结论。
+- 唯一构建产物目标：`TrollMonitor-unsigned.tipa`，Actions artifact 名称为 `TrollMonitor-TrollStore-TIPA`。
+- Artifact 为临时文件，按 Actions 保留策略过期。
 
-Actions artifact 会按工作流保留策略过期；请以 Actions 页面显示为准。
+### 构建流程收敛
+
+- 删除 `.github/workflows/build.yml`，不再生成 Theos/rootless `.deb` 普通构建产物。
+- `.github/workflows/build-trollstore.yml` 仅监听 `main`，保留手动触发入口。
+- 后续提交统一在 `main` 上进行，构建只生成 TrollStore TIPA，不再出现含义模糊的普通配置构建。
 
 ## 7. 当前状态与待验证
 
@@ -146,4 +149,4 @@ Actions artifact 会按工作流保留策略过期；请以 Actions 页面显示
 
 TrollMonitor 已形成可构建的 TrollStore TIPA 工程，具备 CPU、RAM、网络与帧率监控显示，以及 HUD 外观、显示选项和位置控制。当前阶段重点已从基础悬浮显示转向外观精修和系统交互可靠性。
 
-**状态基准：** 代码提交 `0d6281bc78`，对应 Actions 构建成功。设备端最终验收以该提交生成的 TIPA 安装后的实际表现为准。
+**状态基准：** 最新代码提交 `7c7d9643a8`；其 Actions 构建当时仍在运行，固定左边缘效果尚待新包安装实测。项目唯一分发方式为 TrollStore TIPA。
