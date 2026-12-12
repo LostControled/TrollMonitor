@@ -156,12 +156,12 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
-    _panel = [UIView new];
-    _panel.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.68];
+    UIVisualEffectView *blurPanel = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]];
+    _panel = blurPanel;
+    _panel.backgroundColor = UIColor.clearColor;
     _panel.opaque = NO;
     _panel.layer.cornerRadius = 9.0;
-    _panel.layer.borderWidth = 0.5;
-    _panel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+    _panel.layer.masksToBounds = YES;
     _panel.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_panel];
     _readout = [HUDBackdropLabel new];
@@ -178,7 +178,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _readout.layer.shadowRadius = 1.0;
     _readout.layer.shadowOffset = CGSizeMake(0, 1);
     _readout.translatesAutoresizingMaskIntoConstraints = NO;
-    [_panel addSubview:_readout];
+    [blurPanel.contentView addSubview:_readout];
 
     _panelCenterXConstraint = [_panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor constant:0];
     _panelTopConstraint = [_panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:92];
@@ -246,8 +246,8 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     BOOL showRAM = (TMHUDDisplayOptions & 2ULL) != 0;
     BOOL invertColors = (TMHUDDisplayOptions & 8ULL) != 0;
     [_readout setColorInvertEnabled:invertColors];
-    _panel.backgroundColor = invertColors ? UIColor.clearColor : [UIColor colorWithWhite:0.0 alpha:0.68];
-    _panel.layer.borderColor = invertColors ? UIColor.clearColor.CGColor : [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+    ((UIVisualEffectView *)_panel).effect = invertColors ? nil : [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
+    _readout.font = [UIFont monospacedSystemFontOfSize:13 weight:(invertColors ? UIFontWeightMedium : UIFontWeightRegular)];
     NSMutableString *text = [NSMutableString string];
 
     if (showCPU) {
