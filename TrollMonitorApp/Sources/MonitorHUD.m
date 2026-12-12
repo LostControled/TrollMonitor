@@ -6,6 +6,7 @@
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #import <unistd.h>
+#import <math.h>
 
 #define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
 
@@ -27,14 +28,72 @@
     natural_t _cpuCount;
     processor_info_array_t _previousCPU;
     mach_msg_type_number_t _previousCount;
+    id _orientationObserver;
+    UIInterfaceOrientation _orientation;
+    NSTimeInterval _orientationDuration;
 }
-- (BOOL)shouldAutorotate { return YES; }
-- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskAll; }
+- (BOOL)shouldAutorotate { return NO; }
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskPortrait; }
+
+static CGRect TMOrientationBounds(UIInterfaceOrientation orientation, CGRect bounds) {
+    if (UIInterfaceOrientationIsLandscape(orientation))
+        return CGRectMake(0, 0, bounds.size.height, bounds.size.width);
+    return bounds;
+}
+
+static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
+    switch (orientation) {
+        case UIInterfaceOrientationLandscapeLeft: return -M_PI_2;
+        case UIInterfaceOrientationLandscapeRight: return M_PI_2;
+        case UIInterfaceOrientationPortraitUpsideDown: return M_PI;
+        default: return 0;
+    }
+}
+
+- (void)applyOrientation:(UIInterfaceOrientation)orientation duration:(NSTimeInterval)duration {
+    if (orientation < UIInterfaceOrientationPortrait || orientation > UIInterfaceOrientationLandscapeRight)
+        return;
+    _orientation = orientation;
+    if (!self.isViewLoaded) return;
+
+    CGRect bounds = TMOrientationBounds(orientation, UIScreen.mainScreen.bounds);
+    [self.view setHidden:YES];
+    self.view.transform = CGAffineTransformIdentity;
+    self.view.bounds = bounds;
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
+
+    [UIView animateWithDuration:MAX(0.0, duration) animations:^{
+        self.view.transform = CGAffineTransformMakeRotation(TMOrientationAngle(orientation));
+    } completion:^(BOOL finished) {
+        self.view.hidden = NO;
+        [self.view setNeedsLayout];
+    }];
+}
+
+- (void)startOrientationObserver {
+    dlopen("/System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices", RTLD_NOW);
+    Class observerClass = objc_getClass("FBSOrientationObserver");
+    if (!observerClass) return;
+
+    _orientationObserver = [[observerClass alloc] init];
+    __weak typeof(self) weakSelf = self;
+    void (^handler)(id) = ^(id update) {
+        NSInteger value = [[update valueForKey:@"orientation"] integerValue];
+        NSTimeInterval duration = [[update valueForKey:@"duration"] doubleValue];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf applyOrientation:(UIInterfaceOrientation)value duration:duration];
+        });
+    };
+    SEL setHandler = NSSelectorFromString(@"setHandler:");
+    if ([_orientationObserver respondsToSelector:setHandler]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(_orientationObserver, setHandler, handler);
+    }
+}
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
-    UIView *panel = [UIView new];
-    panel.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.78];
+    UIVisualEffectView *panel = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]];
     panel.layer.cornerRadius = 7.0;
     panel.clipsToBounds = YES;
     panel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -45,7 +104,7 @@
     _readout.textColor = UIColor.whiteColor;
     _readout.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightSemibold];
     _readout.translatesAutoresizingMaskIntoConstraints = NO;
-    [panel addSubview:_readout];
+    [panel.contentView addSubview:_readout];
     [NSLayoutConstraint activateConstraints:@[
         [panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [panel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:38],
@@ -55,6 +114,8 @@
         [_readout.topAnchor constraintEqualToAnchor:panel.topAnchor constant:5],
         [_readout.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-5]
     ]];
+    [self startOrientationObserver];
+    [self applyOrientation:_orientation duration:0];
     [self updateReadout];
     _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(updateReadout) userInfo:nil repeats:YES];
 }
@@ -112,6 +173,8 @@
 }
 - (void)dealloc {
     [_timer invalidate];
+    if ([_orientationObserver respondsToSelector:NSSelectorFromString(@"invalidate")])
+        ((void (*)(id, SEL))objc_msgSend)(_orientationObserver, NSSelectorFromString(@"invalidate"));
     if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
 }
 @end
