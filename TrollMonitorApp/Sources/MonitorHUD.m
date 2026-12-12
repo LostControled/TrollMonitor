@@ -51,6 +51,11 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIViewController *controller = self.rootViewController;
     UIView *panel = [controller valueForKey:@"_panel"];
+    if (TMHUDOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check("com.lostcontroled.trollmonitor.options", &TMHUDOptionsNotifyToken);
+    uint64_t options = TMHUDDisplayOptions;
+    notify_get_state(TMHUDOptionsNotifyToken, &options);
+    TMHUDDisplayOptions = options;
+    if (!(options & 4ULL)) return nil;
     if (!panel || panel.hidden || panel.alpha < 0.01 || !panel.userInteractionEnabled) return nil;
     CGPoint panelPoint = [panel convertPoint:point fromView:self];
     if (![panel pointInside:panelPoint withEvent:event]) return nil;
@@ -228,7 +233,6 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
 }
 
 - (void)handlePanelPan:(UIPanGestureRecognizer *)pan {
-    if (!_isFocused) return;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(blurPanel) object:nil];
 
     CGPoint translation = [pan translationInView:self.view];
