@@ -68,6 +68,7 @@ int main(int argc, char *argv[]) {
     UIButton *_cpuCard;
     UIButton *_ramCard;
     UIButton *_downloadCard;
+    UIButton *_invertCard;
     UIButton *_upButton;
     UIButton *_downButton;
     UIButton *_leftButton;
@@ -118,13 +119,13 @@ int main(int argc, char *argv[]) {
     _cpuCard = [self optionCardWithTitle:@"显示 CPU 各核心占用" enabled:_showCPU];
     _ramCard = [self optionCardWithTitle:@"显示内存占用" enabled:_showRAM];
     _downloadCard = [self optionCardWithTitle:@"网速仅显示下载" enabled:_downloadOnly];
-    UIButton *invertCard = [self optionCardWithTitle:@"实时反色（跟随屏幕背景）" enabled:_invertColors];
-    [invertCard addTarget:self action:@selector(toggleInvertColors) forControlEvents:UIControlEventTouchUpInside];
+    _invertCard = [self optionCardWithTitle:@"实时反色（跟随屏幕背景）" enabled:_invertColors];
+    [_invertCard addTarget:self action:@selector(toggleInvertColors) forControlEvents:UIControlEventTouchUpInside];
     [_cpuCard addTarget:self action:@selector(toggleCPU) forControlEvents:UIControlEventTouchUpInside];
     [_ramCard addTarget:self action:@selector(toggleRAM) forControlEvents:UIControlEventTouchUpInside];
     [_downloadCard addTarget:self action:@selector(toggleDownload) forControlEvents:UIControlEventTouchUpInside];
 
-    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _downloadCard, invertCard]];
+    UIStackView *cards = [[UIStackView alloc] initWithArrangedSubviews:@[_cpuCard, _ramCard, _downloadCard, _invertCard]];
     UILabel *positionTitle = [UILabel new];
     positionTitle.text = @"悬浮窗位置";
     positionTitle.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
@@ -162,7 +163,7 @@ int main(int argc, char *argv[]) {
         [_cpuCard.heightAnchor constraintEqualToConstant:64],
         [_ramCard.heightAnchor constraintEqualToConstant:64],
         [_downloadCard.heightAnchor constraintEqualToConstant:64],
-        [invertCard.heightAnchor constraintEqualToConstant:64],
+        [_invertCard.heightAnchor constraintEqualToConstant:64],
         [positionTitle.topAnchor constraintEqualToAnchor:cards.bottomAnchor constant:24],
         [positionTitle.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [directionPad.topAnchor constraintEqualToAnchor:positionTitle.bottomAnchor constant:10],
@@ -223,6 +224,7 @@ int main(int argc, char *argv[]) {
     [self updateOptionCard:_cpuCard title:@"显示 CPU 各核心占用" enabled:_showCPU];
     [self updateOptionCard:_ramCard title:@"显示内存占用" enabled:_showRAM];
     [self updateOptionCard:_downloadCard title:@"网速仅显示下载" enabled:_downloadOnly];
+    [self updateOptionCard:_invertCard title:@"实时反色（跟随屏幕背景）" enabled:_invertColors];
     // Keep the invert card state synchronized with persisted settings.
     for (UIView *view in _downloadCard.superview.subviews) { (void)view; }
 }
