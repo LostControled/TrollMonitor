@@ -20,6 +20,7 @@ targets:
         IPHONEOS_DEPLOYMENT_TARGET: "15.0"
     dependencies:
       - sdk: UIKit.framework
+      - sdk: CoreGraphics.framework
     info:
       path: Info.plist
       properties:
