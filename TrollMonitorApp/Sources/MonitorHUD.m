@@ -1,4 +1,5 @@
 #import "MonitorHUD.h"
+#import "HUDBackdropLabel.h"
 #import <UIKit/UIKit.h>
 #import <mach/mach.h>
 #import <mach/mach_host.h>
@@ -65,7 +66,7 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
 @interface TMHUDController : UIViewController
 @end
 @implementation TMHUDController {
-    UILabel *_readout;
+    HUDBackdropLabel *_readout;
     NSTimer *_timer;
     natural_t _cpuCount;
     processor_info_array_t _previousCPU;
@@ -163,7 +164,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _panel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
     _panel.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_panel];
-    _readout = [UILabel new];
+    _readout = [HUDBackdropLabel new];
     _readout.numberOfLines = 0;
     _readout.textAlignment = NSTextAlignmentLeft;
     _readout.textColor = UIColor.whiteColor;
@@ -243,6 +244,10 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     if (notify_get_state(TMHUDOptionsNotifyToken, &receivedOptions) == NOTIFY_STATUS_OK) TMHUDDisplayOptions = receivedOptions;
     BOOL showCPU = (TMHUDDisplayOptions & 1ULL) != 0;
     BOOL showRAM = (TMHUDDisplayOptions & 2ULL) != 0;
+    BOOL invertColors = (TMHUDDisplayOptions & 8ULL) != 0;
+    [_readout setColorInvertEnabled:invertColors];
+    _panel.backgroundColor = invertColors ? UIColor.clearColor : [UIColor colorWithWhite:0.0 alpha:0.68];
+    _panel.layer.borderColor = invertColors ? UIColor.clearColor.CGColor : [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
     NSMutableString *text = [NSMutableString string];
 
     if (showCPU) {
