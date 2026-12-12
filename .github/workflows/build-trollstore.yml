@@ -1,0 +1,91 @@
+name: Build TrollMonitor TrollStore TIPA
+# Keep the workflow path in push filters so project configuration changes trigger builds.
+
+concurrency:
+  group: trollmonitor-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main
+      - trollstore-hud
+    paths:
+      - "TrollMonitorApp/**"
+      - ".github/workflows/build-trollstore.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: [self-hosted, macOS]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare app icon
+        run: |
+          ICON_DIR="TrollMonitorApp/Sources/Assets.xcassets/AppIcon.appiconset"
+          mkdir -p "$ICON_DIR"
+          curl -fL "https://upload.wikimedia.org/wikipedia/commons/d/df/Orange_tabby_cat_closeup.jpg" -o /tmp/trollmonitor-hakimi.jpg
+          sips -c 2000 2000 --cropOffset 0 0 /tmp/trollmonitor-hakimi.jpg --out "$ICON_DIR/AppIcon.png" >/dev/null
+          sips -z 1024 1024 "$ICON_DIR/AppIcon.png" >/dev/null
+          cat > "$ICON_DIR/Contents.json" <<'EOF'
+          {
+            "images" : [
+              {
+                "filename" : "AppIcon.png",
+                "idiom" : "universal",
+                "platform" : "ios",
+                "size" : "1024x1024"
+              }
+            ],
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          EOF
+
+      - name: Install build tools
+        run: |
+          export PATH="$HOME/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+          if command -v brew >/dev/null 2>&1; then
+            brew update
+            brew install xcodegen ldid-procursus || true
+          fi
+          command -v xcodegen >/dev/null || { echo "xcodegen is missing"; exit 1; }
+          command -v ldid >/dev/null || { echo "ldid is missing"; exit 1; }
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Generate Xcode project
+        run: |
+          cd TrollMonitorApp
+          xcodegen generate --spec project.yml
+
+      - name: Build app
+        run: |
+          cd TrollMonitorApp
+          xcodebuild clean build \
+            -project TrollMonitor.xcodeproj \
+            -target TrollMonitor \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR="$PWD/../DerivedData/Build/Products/Release-iphoneos"
+
+      - name: Package TrollStore TIPA
+        run: |
+          APP_PATH="DerivedData/Build/Products/Release-iphoneos/TrollMonitor.app"
+          test -d "$APP_PATH"
+          ldid -STrollMonitorApp/Entitlements.plist "$APP_PATH/TrollMonitor"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qr TrollMonitor-unsigned.tipa Payload
+
+      - name: Upload TIPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrollMonitor-TrollStore-TIPA
+          path: TrollMonitor-unsigned.tipa
+          retention-days: 14
