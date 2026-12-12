@@ -49,10 +49,11 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
 @interface TMHUDWindow : UIWindow
 @end
 @implementation TMHUDWindow
-- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
-    // The HUD never captures touches. Move it with the four controls in the main app.
-    return nil;
-}
+// Keep the HUD visible without making it the active/key window.
+- (BOOL)canBecomeKeyWindow { return NO; }
+// Explicitly opt out of hit testing so touches pass to the app underneath.
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event { return NO; }
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event { return nil; }
 - (BOOL)_isSystemWindow { return YES; }
 - (BOOL)_isWindowServerHostingManaged { return NO; }
 - (BOOL)_ignoresHitTest { return NO; }
@@ -368,7 +369,6 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     self.window.rootViewController = [TMHUDController new];
     [self.window setWindowLevel:10000010.0];
     [self.window setHidden:NO];
-    [self.window makeKeyAndVisible];
     Class hostClass = objc_getClass("SBSAccessibilityWindowHostingController");
     if (!hostClass) return NO;
     _hostingController = [[hostClass alloc] init];
