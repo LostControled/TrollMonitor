@@ -14,6 +14,8 @@ extern int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t *, gid_t);
 #define ROOT_PERSONA 99
 #define PERSONA_OVERRIDE 1
 #define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
+#define HUD_OPTIONS_NOTIFICATION "com.lostcontroled.trollmonitor.options"
+static int TMOptionsNotifyToken = NOTIFY_TOKEN_INVALID;
 
 static NSString *SpawnHUD(void) {
     char executable[PATH_MAX] = {0};
@@ -91,6 +93,9 @@ int main(int argc, char *argv[]) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if ([defaults objectForKey:@"TMShowCPU"] == nil) [defaults setBool:YES forKey:@"TMShowCPU"];
     if ([defaults objectForKey:@"TMShowRAM"] == nil) [defaults setBool:YES forKey:@"TMShowRAM"];
+    if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
+    uint64_t initialOptions = (defaults.boolForKey(@"TMShowCPU") ? 1ULL : 0ULL) | (defaults.boolForKey(@"TMShowRAM") ? 2ULL : 0ULL);
+    notify_set_state(TMOptionsNotifyToken, initialOptions);
 
     UILabel *cpuLabel = [UILabel new];
     cpuLabel.text = @"显示 CPU 各核心占用";
@@ -135,6 +140,10 @@ int main(int argc, char *argv[]) {
     [defaults setBool:_cpuSwitch.isOn forKey:@"TMShowCPU"];
     [defaults setBool:_ramSwitch.isOn forKey:@"TMShowRAM"];
     [defaults synchronize];
+    uint64_t options = (_cpuSwitch.isOn ? 1ULL : 0ULL) | (_ramSwitch.isOn ? 2ULL : 0ULL);
+    if (TMOptionsNotifyToken == NOTIFY_TOKEN_INVALID) notify_register_check(HUD_OPTIONS_NOTIFICATION, &TMOptionsNotifyToken);
+    notify_set_state(TMOptionsNotifyToken, options);
+    notify_post(HUD_OPTIONS_NOTIFICATION);
 }
 - (void)toggleHUD {
     if (_enabled) {
