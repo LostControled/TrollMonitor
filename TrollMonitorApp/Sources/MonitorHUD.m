@@ -42,9 +42,9 @@ static TMNetworkBytes TMGetNetworkBytes(void) {
 }
 
 static NSString *TMFormatRate(uint64_t bytesPerSecond) {
-    if (bytesPerSecond < 1024) return [NSString stringWithFormat:@"%llu B/s", bytesPerSecond];
-    if (bytesPerSecond < 1024 * 1024) return [NSString stringWithFormat:@"%.0f KB/s", (double)bytesPerSecond / 1024.0];
-    return [NSString stringWithFormat:@"%.2f MB/s", (double)bytesPerSecond / (1024.0 * 1024.0)];
+    if (bytesPerSecond < 1024) return [NSString stringWithFormat:@"%lluB/s", bytesPerSecond];
+    if (bytesPerSecond < 1024 * 1024) return [NSString stringWithFormat:@"%.0fKB/s", (double)bytesPerSecond / 1024.0];
+    return [NSString stringWithFormat:@"%.2fMB/s", (double)bytesPerSecond / (1024.0 * 1024.0)];
 }
 
 static NSString *TMFixedWidthField(NSString *value, NSUInteger width) {
@@ -346,16 +346,16 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     _networkBaselineReady = YES;
 
     // Fixed-width network fields prevent changing rates/units from shifting FPS.
-    NSString *downloadField = TMFixedWidthField([@"↓" stringByAppendingString:TMFormatRate(downRate)], 12);
+    NSString *downloadField = TMFixedWidthField([NSString stringWithFormat:@"↓ %@", TMFormatRate(downRate)], 12);
     if (TMHUDDisplayOptions & 4ULL) {
         [text appendString:downloadField];
     } else {
-        NSString *uploadField = TMFixedWidthField([@"↑" stringByAppendingString:TMFormatRate(upRate)], 12);
+        NSString *uploadField = TMFixedWidthField([NSString stringWithFormat:@"↑ %@", TMFormatRate(upRate)], 12);
         [text appendFormat:@"%@  %@", downloadField, uploadField];
     }
 
     // TrollSpeed-style compact mode: with both system metrics hidden, show network only.
-    if (showCPU || showRAM) {
+    {
         double fps = 0.0;
         dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW);
         void *fpsSymbol = dlsym(RTLD_DEFAULT, "CARenderServerGetDirtyFrameCount");
@@ -372,8 +372,6 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
             if (maxFPS > 0 && fps > maxFPS) fps = maxFPS;
         }
         [text appendFormat:@"   %2.0f", fps];
-    } else {
-        _fpsBaselineReady = NO;
     }
 
     _readout.text = text;
