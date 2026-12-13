@@ -208,18 +208,27 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     CGFloat screenWidth = CGRectGetWidth(self.view.bounds);
     CGFloat panelWidth = CGRectGetWidth(_panel.bounds);
     if ([defaults objectForKey:@"TrollMonitorHUDPositionX"]) {
-        CGFloat oldCenterX = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionX"])) * screenWidth;
-        CGFloat migratedLeading = oldCenterX - panelWidth * 0.5;
-        _panelLeadingConstraint.constant = MIN(MAX(0.0, screenWidth - panelWidth), MAX(0.0, migratedLeading));
+        CGFloat savedX = MIN(1.0, MAX(0.0, [defaults doubleForKey:@"TrollMonitorHUDPositionX"]));
+        CGFloat leading = savedX * screenWidth;
+        // Convert legacy center-based coordinates exactly once. Current builds
+        // store the left edge, so repeating this conversion on every launch
+        // would make the HUD drift and appear to lose its saved position.
+        if (![defaults boolForKey:@"TrollMonitorHUDPositionMigratedToLeading"]) {
+            leading -= panelWidth * 0.5;
+            [defaults setBool:YES forKey:@"TrollMonitorHUDPositionMigratedToLeading"];
+        }
+        _panelLeadingConstraint.constant = MIN(MAX(0.0, screenWidth - panelWidth), MAX(0.0, leading));
         [defaults setDouble:(screenWidth > 0 ? _panelLeadingConstraint.constant / screenWidth : 0.0)
                      forKey:@"TrollMonitorHUDPositionX"];
     } else {
         _panelLeadingConstraint.constant = 12.0;
+        [defaults setBool:YES forKey:@"TrollMonitorHUDPositionMigratedToLeading"];
     }
     if ([defaults objectForKey:@"TrollMonitorHUDPositionY"]) {
         CGFloat y = [defaults doubleForKey:@"TrollMonitorHUDPositionY"];
         _panelTopConstraint.constant = MIN(1.0, MAX(0.0, y)) * CGRectGetHeight(self.view.bounds);
     }
+    [defaults synchronize];
     _positionInitialized = YES;
 
     _positionNotifyToken = NOTIFY_TOKEN_INVALID;
