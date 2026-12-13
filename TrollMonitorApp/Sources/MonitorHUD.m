@@ -12,6 +12,7 @@
 #import <net/if.h>
 #import <ifaddrs.h>
 #import <sys/socket.h>
+#import <sys/sysctl.h>
 
 #define HUD_STOP_NOTIFICATION "com.lostcontroled.trollmonitor.stop"
 #define HUD_OPTIONS_NOTIFICATION "com.lostcontroled.trollmonitor.options"
@@ -50,6 +51,18 @@ static NSString *TMFormatRate(uint64_t bytesPerSecond) {
 static NSString *TMFixedWidthField(NSString *value, NSUInteger width) {
     if (value.length >= width) return value;
     return [value stringByPaddingToLength:width withString:@" " startingAtIndex:0];
+}
+
+// Apple Silicon reports performance levels from fastest (0) to slowest (1).
+// host_processor_info enumerates E-cores first, followed by P-cores on Apple Silicon.
+static natural_t TMGetEfficiencyCoreCount(natural_t totalCoreCount) {
+    uint32_t count = 0;
+    size_t size = sizeof(count);
+    if (sysctlbyname("hw.perflevel1.logicalcpu", &count, &size, NULL, 0) != 0 || count == 0) {
+        size = sizeof(count);
+        if (sysctlbyname("hw.perflevel1.physicalcpu", &count, &size, NULL, 0) != 0) return 0;
+    }
+    return MIN((natural_t)count, totalCoreCount);
 }
 
 @interface TMHUDWindow : UIWindow
@@ -291,6 +304,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
             processor_cpu_load_info_t current = (processor_cpu_load_info_t)info;
             processor_cpu_load_info_t previous = (processor_cpu_load_info_t)_previousCPU;
             NSUInteger coresPerRow = (count + 1) / 2;
+            natural_t efficiencyCoreCount = TMGetEfficiencyCoreCount(count);
             [text appendString:@"CPU  "];
             for (natural_t i = 0; i < count; i++) {
                 uint64_t user = current[i].cpu_ticks[CPU_STATE_USER];
@@ -309,10 +323,15 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
                 double percent = totalDelta ? 100.0 * (double)busyDelta / (double)totalDelta : 0.0;
                 if (i == coresPerRow) [text appendString:@"\n     "];
                 else if (i > 0) [text appendString:@"  "];
+                NSString *coreLabel = efficiencyCoreCount > 0
+                    ? (i < efficiencyCoreCount
+                        ? [NSString stringWithFormat:@"E%u", i]
+                        : [NSString stringWithFormat:@"P%u", i - efficiencyCoreCount])
+                    : [NSString stringWithFormat:@"C%u", i];
                 if (TMHUDDisplayOptions & 32ULL)
-                    [text appendFormat:@"C%u%3.0f%%", i, percent];
+                    [text appendFormat:@"%@%3.0f%%", coreLabel, percent];
                 else
-                    [text appendFormat:@"C%u%3.0f", i, percent];
+                    [text appendFormat:@"%@%3.0f", coreLabel, percent];
             }
             [text appendString:@"\n"];
             if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
