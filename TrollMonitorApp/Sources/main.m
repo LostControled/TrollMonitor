@@ -171,7 +171,7 @@ int main(int argc, char *argv[]) {
     card.contentEdgeInsets = UIEdgeInsetsMake(10, 16, 10, 16);
     card.layer.cornerRadius = 12.0;
     card.layer.borderWidth = 0.5;
-    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.42].CGColor;
     card.titleLabel.numberOfLines = 2;
     card.titleLabel.textAlignment = NSTextAlignmentLeft;
     [self updateOptionCard:card title:title enabled:enabled];
@@ -193,8 +193,8 @@ int main(int argc, char *argv[]) {
     [text addAttribute:NSParagraphStyleAttributeName value:paragraph range:NSMakeRange(0, text.length)];
     [card setAttributedTitle:text forState:UIControlStateNormal];
     card.backgroundColor = enabled
-        ? [UIColor colorWithRed:22.0/255.0 green:160.0/255.0 blue:133.0/255.0 alpha:1.0]
-        : [UIColor colorWithWhite:0.45 alpha:0.16];
+        ? [UIColor colorWithRed:12.0/255.0 green:112.0/255.0 blue:91.0/255.0 alpha:1.0]
+        : [UIColor colorWithRed:55.0/255.0 green:62.0/255.0 blue:72.0/255.0 alpha:1.0];
 }
 - (void)publishDisplayOptions {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -226,7 +226,10 @@ int main(int argc, char *argv[]) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightSemibold];
-    button.backgroundColor = [UIColor secondarySystemBackgroundColor];
+    button.backgroundColor = [UIColor colorWithRed:48.0/255.0 green:57.0/255.0 blue:70.0/255.0 alpha:1.0];
+    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    button.layer.borderWidth = 1.0;
+    button.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
     button.layer.cornerRadius = 10;
     button.translatesAutoresizingMaskIntoConstraints = NO;
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
