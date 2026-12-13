@@ -363,7 +363,7 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
         [text appendFormat:@"%@  %@", downloadField, uploadField];
     }
 
-    // TrollSpeed-style compact mode: with both system metrics hidden, show network only.
+    // FPS remains visible independently of CPU/RAM display options.
     {
         double fps = 0.0;
         dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW);
@@ -391,7 +391,6 @@ static CGFloat TMOrientationAngle(UIInterfaceOrientation orientation) {
     if ([_orientationObserver respondsToSelector:NSSelectorFromString(@"invalidate")])
         ((void (*)(id, SEL))objc_msgSend)(_orientationObserver, NSSelectorFromString(@"invalidate"));
     if (_previousCPU) vm_deallocate(mach_task_self(), (vm_address_t)_previousCPU, (vm_size_t)_previousCount * sizeof(integer_t));
-    [super dealloc];
 }
 @end
 
