@@ -89,6 +89,7 @@ int main(int argc, char *argv[]) {
     if ([defaults objectForKey:@"TMInvertColors"] == nil) [defaults setBool:NO forKey:@"TMInvertColors"];
     if ([defaults objectForKey:@"TMTextBackground"] == nil) [defaults setBool:YES forKey:@"TMTextBackground"];
     if ([defaults objectForKey:@"TMShowCPUPercent"] == nil) [defaults setBool:NO forKey:@"TMShowCPUPercent"];
+    [defaults synchronize];
     uint64_t initialOptions = ([defaults boolForKey:@"TMShowCPU"] ? 1ULL : 0ULL) | ([defaults boolForKey:@"TMShowRAM"] ? 2ULL : 0ULL) | ([defaults boolForKey:@"TMDownloadOnly"] ? 4ULL : 0ULL) | ([defaults boolForKey:@"TMInvertColors"] ? 8ULL : 0ULL) | ([defaults boolForKey:@"TMTextBackground"] ? 16ULL : 0ULL) | ([defaults boolForKey:@"TMShowCPUPercent"] ? 32ULL : 0ULL);
     notify_set_state(TMOptionsNotifyToken, initialOptions);
 
